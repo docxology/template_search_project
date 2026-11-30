@@ -60,18 +60,14 @@ def _safe_id(paper_id: str) -> str:
 
 
 def _format_locator(paper: dict) -> str:
-    """Render the DOI / URL column without tripping the markdown
-    ``LINK_BAD_TEXT`` validator.
+    """Render DOI identifiers as inline code so long values wrap in PDFs.
 
-    The validator (`infrastructure.validation.content.markdown_validator`)
-    flags any link whose label contains ``/`` or starts with ``http`` as
-    non-informative. DOIs naturally contain ``/`` so we keep the DOI as
-    plain text and render the clickable target with a slash-free label.
+    The separate link keeps its label free of slashes for Markdown validation.
     """
     doi = paper.get("doi")
     url = paper.get("url")
     if doi:
-        return f"DOI {doi} ([open](https://doi.org/{doi}))"
+        return f"DOI `{doi}` ([open](https://doi.org/{doi}))"
     if url:
         return f"[external link]({url})"
     return "—"
