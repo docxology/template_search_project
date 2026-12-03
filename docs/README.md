@@ -18,7 +18,7 @@ Human-facing notes and AI-agent rulebook for this exemplar. For shared literatur
 | [manuscript/README.md](manuscript/README.md) | Software manuscript, citations, and figures |
 | [standalone.md](standalone.md) | Fork and publication guidance |
 | [backlog.md](backlog.md) | Maintenance backlog |
-| [Source modules](reference/src.md), [scripts](reference/scripts.md), [tests](reference/tests.md), [data](reference/data.md) | Developer reference |
+| [Developer reference](reference/README.md) | Source modules, scripts, tests, and corpus inputs |
 | [output_conventions.md](output_conventions.md) | Interpreting `output/*` artifacts |
 | [troubleshooting.md](troubleshooting.md) | Fixing a failed run |
 | [AGENTS.md](AGENTS.md) | Index, reading order, and verification commands |
