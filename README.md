@@ -1,5 +1,7 @@
 # template_search_project
 
+**Publication:** template_search_project — Daniel Ari Friedman. Archived on Zenodo: [10.5281/zenodo.21298894](https://doi.org/10.5281/zenodo.21298894) · [Cite this work](CITATION.cff)
+
 A configurable, reproducible literature-search → BibTeX → LLM-synthesis
 pipeline built on `infrastructure/search/`, `infrastructure/reference/`,
 and `infrastructure/llm/`. Exemplar roster:
