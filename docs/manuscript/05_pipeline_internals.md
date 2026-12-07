@@ -4,7 +4,7 @@ This supplemental section documents the data structures and on-disk artifacts th
 
 ## Data structures
 
-The Mermaid class diagram in this subsection shows the canonical fields each record carries through the pipeline. Records have additional optional metadata (e.g. `Paper.url`, `Paper.publisher`, `Paper.isbn`, `Paper.raw`) omitted for readability — consult `infrastructure/search/literature/models.py` ([source on GitHub](https://github.com/docxology/template/tree/main/infrastructure/search/literature)) and `src/pipeline.py` ([source on GitHub](https://github.com/docxology/template/tree/main/projects/templates/template_search_project/src)) for the full schema.
+The Mermaid class diagram in this subsection shows the canonical fields each record carries through the pipeline. Records have additional optional metadata (e.g. `Paper.url`, `Paper.publisher`, `Paper.isbn`, `Paper.raw`) omitted for readability — consult `infrastructure/search/literature/models.py` ([source on GitHub](https://github.com/docxology/template/tree/main/infrastructure/search/literature)) and `src/pipeline/pipeline.py` ([source on GitHub](https://github.com/docxology/template/tree/main/projects/templates/template_search_project/src)) for the full schema.
 
 ```mermaid
 classDiagram
@@ -112,7 +112,7 @@ classDiagram
 
 ## On-disk layout
 
-The project keeps committed input data in `data/`, a tracked publication snapshot and regeneratable artifacts in `output/`, and the manuscript source in `docs/manuscript/`. The Mermaid flowchart in this subsection (rendered in the HTML build; the PDF build strips Mermaid) lists every artefact the standard pipeline writes:
+The project keeps committed input data in `data/`, regeneratable outputs in `output/` (gitignored), and the manuscript source in `manuscript/`. The Mermaid flowchart in this subsection illustrates every artefact the standard pipeline writes:
 
 * `data/corpus.json` — the bundled offline corpus, CI-safe default for `LocalBackend`.
 * `output/search/results.json` — raw `SearchResult` JSON from the latest run.
@@ -121,19 +121,19 @@ The project keeps committed input data in `data/`, a tracked publication snapsho
 * `output/cache/pdf/<safe_id>.{pdf,txt}` — PDF bytes plus extracted text.
 * `output/llm/synthesis.md` — corpus-level LLM synthesis (when enabled).
 * `output/llm/per_paper/<safe_id>.md` — one per-paper note per paper (when enabled).
-* `output/figures/{papers_per_source,year_histogram,score_distribution}.png` — diagnostic figures.
+* `output/figures/papers_per_source.png`, `year_histogram.png`, `score_distribution.png` — diagnostic figures.
 * `output/data/manuscript_variables.json` — substitution table consumed by the resolver.
 * `output/corpus.json` — enriched corpus, written in `LocalBackend`-compatible format so it can re-seed a deterministic future run.
 * `output/enrichment_log.json` — one entry per fetcher per paper.
 * `output/reading_report.md` — final markdown reading report.
 * `output/run_summary.json` — one-line metadata for the run.
-* `docs/manuscript/references.bib` — auto-populated, Pandoc-ready BibTeX.
+* `manuscript/references.bib` — auto-populated, Pandoc-ready BibTeX.
 
 ```mermaid
 flowchart TB
     P["projects/templates/template_search_project/"]
     P --> DAT["data/<br/>committed"]
-    P --> OUT["output/<br/>generated · published snapshot tracked"]
+    P --> OUT["output/<br/>regeneratable · gitignored"]
     P --> MAN["manuscript/"]
 
     DAT --> CORP_IN[corpus.json<br/>bundled offline corpus<br/>CI-safe default]
@@ -175,9 +175,9 @@ flowchart TB
 
 ## Citation-key collision handling
 
-`paper_to_bibentry()` generates citation keys as `<author><year><title-word>` (with stop-words filtered and unicode folded). When two papers in the same result set produce the same key — common when one author publishes multiple papers in the same year on closely related topics — `src/pipeline.py::_disambiguate_citation_key` appends a deterministic suffix from the alphabet (`a`, `b`, …, `z`, then two-letter combinations `aa`, `ab`, …) until uniqueness is restored, with a numeric `_1`, `_2`, … fallback for the pathological case. The mapping is exposed to downstream stages via `LiteratureRunArtifacts.citation_keys`, and the report uses these keys verbatim, so the LLM synthesis and the BibTeX file always agree.
+`paper_to_bibentry()` generates citation keys as `<author><year><title-word>` (with stop-words filtered and unicode folded). When two papers in the same result set produce the same key — common when one author publishes multiple papers in the same year on closely related topics — `src/pipeline/pipeline.py::_disambiguate_citation_key` appends a deterministic suffix from the alphabet (`a`, `b`, …, `z`, then two-letter combinations `aa`, `ab`, …) until uniqueness is restored, with a numeric `_1`, `_2`, … fallback for the pathological case. The mapping is exposed to downstream stages via `LiteratureRunArtifacts.citation_keys`, and the report uses these keys verbatim, so the LLM synthesis and the BibTeX file always agree.
 
-The deep-search workflow has its own collision handler in `src/deep_search.py::run_deep_search` that operates over the post-deduplication aggregate roster — see [@sec:deep_search] — and the unified `references_deep.bib` reflects the same mapping.
+The deep-search workflow has its own collision handler in `src/search/deep_search.py::run_deep_search` that operates over the post-deduplication aggregate roster — see [@sec:deep_search] — and the unified `references_deep.bib` reflects the same mapping.
 
 ## Failure isolation
 

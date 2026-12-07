@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Multi-keyword deep search orchestrator.
 
-Reads ``deep_search`` block from ``docs/manuscript/config.yaml``, runs one
+Reads ``deep_search`` block from ``manuscript/config.yaml``, runs one
 search per keyword (each capped at ``max_results_per_keyword``), fully
 enriches every paper, optionally generates a per-paper LLM deep
 summary, and writes a per-keyword reading report plus an aggregate
@@ -15,7 +15,7 @@ Usage:
 
 All config-override resolution, the LLM callable build, the deep-search
 call, artifact printing, and the run-summary write live in
-``src.deep_search_cli.run_deep_search_cli`` — this script only wires up
+``template_search_project.search.deep_search_cli.run_deep_search_cli`` — this script only wires up
 argparse and the config load per the thin-orchestrator pattern.
 """
 
@@ -26,15 +26,20 @@ import sys
 from pathlib import Path
 
 _project_root = Path(__file__).resolve().parent.parent
-# Project lives at projects/templates/<name>/; repo root is three levels up.
-_repo_root = _project_root.parents[2]
-sys.path.insert(0, str(_project_root))
-sys.path.insert(0, str(_project_root / "src"))
-sys.path.insert(0, str(_repo_root))
+# Select the declared SDK before exposing domain source; no ancestor imports.
+_original_import_paths = sys.path[:]
+try:
+    sys.path.insert(0, str(_project_root / "scripts"))
+    from _search_sdk_bootstrap import select_platform_sdk
 
-from src.config import load_project_config
-from src.deep_search_cli import run_deep_search_cli
-from src.dotenv import load_dotenv
+    select_platform_sdk(_project_root)
+finally:
+    sys.path[:] = _original_import_paths
+sys.path.insert(0, str(_project_root / "src"))
+
+from template_search_project.publish.config import load_project_config
+from template_search_project.search.deep_search_cli import run_deep_search_cli
+from template_search_project.pipeline.dotenv import load_dotenv
 
 # Load project-local .env early so PAPERCLIP_API_KEY (and any other
 # secrets) are available when the deep_search module instantiates
@@ -47,8 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--config",
-        default=str(_project_root / "docs" / "manuscript" / "config.yaml"),
-        help="Path to docs/manuscript/config.yaml",
+        default=str(_project_root / "manuscript" / "config.yaml"),
+        help="Path to manuscript/config.yaml",
     )
     parser.add_argument(
         "--project-root",
@@ -83,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    project_root = Path(args.project_root).resolve()
+    project_root = Path(args.project_root).absolute()
     config = load_project_config(args.config)
     return run_deep_search_cli(args, project_root, config)
 

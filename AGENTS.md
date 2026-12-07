@@ -10,17 +10,17 @@ and executes both projects with the same code.
 
 Decision memory and verifier hardening follow [`docs/rules/memory_and_decision_records.md`](https://github.com/docxology/template/blob/main/docs/rules/memory_and_decision_records.md): use nearby `WHY:` comments only for surprising local choices, keep volatile counts generated, and add negative controls for verifier-like gates.
 
-Subfolder documentation: [`docs/AGENTS.md`](docs/AGENTS.md), [`docs/manuscript/AGENTS.md`](docs/manuscript/AGENTS.md), [`src/AGENTS.md`](src/AGENTS.md), [`tests/AGENTS.md`](tests/AGENTS.md), [`scripts/AGENTS.md`](scripts/AGENTS.md) (each with a [`README.md`](README.md) in the same directory).
+Subfolder documentation: [`docs/AGENTS.md`](docs/AGENTS.md), [`manuscript/AGENTS.md`](manuscript/AGENTS.md), [`src/AGENTS.md`](src/template_search_project/AGENTS.md), [`tests/AGENTS.md`](tests/AGENTS.md), [`scripts/AGENTS.md`](scripts/AGENTS.md) (each with a [`README.md`](README.md) in the same directory).
 
 ## Layout
 
 ```mermaid
 flowchart TB
-    ROOT[/Standalone project root/]
+    ROOT[/projects/templates/template_search_project/]
     ROOT --> SRC_DIR[/src<br/>domain logic/]
     ROOT --> TESTS_DIR[/tests<br/>real-data tests/]
     ROOT --> SCR_DIR[/scripts<br/>thin orchestrators/]
-    ROOT --> MAN_DIR[/docs/manuscript/]
+    ROOT --> MAN_DIR[/manuscript/]
     ROOT --> DATA_DIR[/data<br/>committed corpus/]
     ROOT --> DOCS_DIR[/docs/]
     ROOT --> OUT_DIR[/output<br/>regeneratable/]
@@ -50,7 +50,7 @@ flowchart TB
     MAN_DIR --> M_CFG[config.yaml<br/>single source of truth]
     MAN_DIR --> M_PRE[preamble.md]
     MAN_DIR --> M_SECTIONS[00_abstract.md … 07_deep_search.md ·<br/>S01_literature_review.md · 99_references.md]
-    MAN_DIR --> M_BIB[references.bib · references_deep.bib<br/>auto-generated where applicable]
+    MAN_DIR --> M_BIB[references.bib · references_deep.bib<br/>curated authored inputs]
 
     DATA_DIR --> D_CORPUS[corpus.json<br/>offline default]
 
@@ -68,23 +68,23 @@ flowchart TB
 
 ## Key contracts
 
-* `src/config.py::ProjectConfig` — every knob is here. Adding a new flag
+* `src/template_search_project/publish/config.py::ProjectConfig` — every knob is here. Adding a new flag
   means: add a field to the dataclass, add YAML parsing in
-  `from_dict`, add a default in `docs/manuscript/config.yaml`. Tests live in
-  `tests/test_config.py`.
+  `from_dict`, add a default in `manuscript/config.yaml`. Tests live in
+  `tests/publish/test_config.py`.
 
-* `src/pipeline.py::run_literature_pipeline` — the single-query search →
+* `src/template_search_project/pipeline/pipeline.py::run_literature_pipeline` — the single-query search →
   enrich → BibTeX entry point into `infrastructure.search.*` (the
-  multi-keyword fan-out in `src/deep_search.py::run_deep_search` performs
+  multi-keyword fan-out in `src/template_search_project/search/deep_search.py::run_deep_search` performs
   the equivalent calls for the deep-search run mode). Returns a
   :class:`LiteratureRunArtifacts` so the script knows where every
   artefact landed without re-deriving paths.
 
-* `src/synthesis.py` — duck-typed `llm: (str) -> str` callable lets
+* `src/template_search_project/pipeline/synthesis.py` — duck-typed `llm: (str) -> str` callable lets
   tests pass deterministic local functions and runtime callers pass an
   Ollama-backed adapter. Prompts are module-level constants.
 
-* `src/report.py::write_reading_report` — single function; takes a
+* `src/template_search_project/analysis/report.py::write_reading_report` — single function; takes a
   `SearchResult` + citation-key map + optional synthesis records.
 
 ## Run modes
@@ -102,15 +102,16 @@ flowchart TB
 ### Deep search (`run_deep_search.py`)
 
 Reads the `deep_search:` block of `config.yaml`. Each keyword runs its
-own `SearchQuery` (capped at `max_results_per_keyword`, default 100),
-every paper is fully enriched (abstract + fulltext), and each paper
-gets a multi-section markdown reading note (LLM-generated when enabled).
-See [`src/deep_search.py`](src/deep_search.py) and
-[`docs/manuscript/07_deep_search.md`](docs/manuscript/07_deep_search.md).
+own `SearchQuery` (capped at `max_results_per_keyword`, default 100).
+Abstract and full-text enrichment run only when their configured flags are enabled
+and provider data is available. Each paper gets a multi-section markdown reading
+note when LLM generation is enabled and succeeds.
+See [`src/template_search_project/search/deep_search.py`](src/template_search_project/search/deep_search.py) and
+[`manuscript/07_deep_search.md`](manuscript/07_deep_search.md).
 
 | Command | Behaviour |
 |---|---|
-| `python scripts/run_deep_search.py` | Honours `project_config.deep_search.enabled`; exits 2 if disabled. |
+| `python scripts/run_deep_search.py` | Honours `project_config.deep_search.enabled`; logs a skip and exits0 if disabled. |
 | `… --enable` | Force-enable regardless of config. |
 | `… --keyword "X" --keyword "Y"` | Override the keyword list at the CLI. |
 | `… --no-llm` | Skip per-paper LLM summaries even when config enables them. |
@@ -119,31 +120,35 @@ See [`src/deep_search.py`](src/deep_search.py) and
 
 ## Testing
 
-Use the [offline quick start](docs/quickstart.md) to register this checkout and run its tests.
+```bash
+uv run pytest projects/templates/template_search_project/tests/ -v
+```
 
-All tests run offline: `LocalBackend` against real temp files,
-deterministic LLM callable, real subprocess where needed. The committed
+The default suite uses local files, real loopback HTTP providers, deterministic
+LLM callables and real subprocesses. Controlled HTTP responses verify request
+and parser behavior; actual-model qualification belongs to the explicit native
+acceptance lane. The committed
 `data/corpus.json` is a deterministic fixture, not empirical evidence; the
 standard report writes a fixture-scope notice and rejects high-confidence
 empirical assertion language in fixture-backed synthesis.
 
 ## How this project differs from `template_code_project`
 
-* `template_code_project` has its **own algorithm** (`src/optimizer.py`) and
+* `template_code_project` has its **own algorithm** (`src/template_code_project/core/optimizer.py`) and
   generates figures from numerical experiments.
 * `template_search_project` has **no algorithm** — its `src/` is pure
   orchestration over `infrastructure/`. The "experiment" is the
   pipeline itself.
-* Both projects emit a Pandoc-ready `references.bib`; this project
-  populates it from a query, while `template_code_project` ships a hand-curated
-  one.
+* Search writes its full generated bibliography under `output/bibliography/`.
+  The hydrator projects only additional citations beside authored curated references;
+  meaningful key collisions fail and authored files remain unchanged.
 * Both projects produce a manuscript PDF via the standard pipeline.
 
 ## Extending
 
 To target a different topic:
 
-1. Edit `docs/manuscript/config.yaml` → `project_config.search.query`.
+1. Edit `manuscript/config.yaml` → `project_config.search.query`.
 2. Adjust `project_config.search.year_min` / `year_max` / `sources` as needed.
 3. Re-run `scripts/run_search_pipeline.py`.
 
@@ -160,11 +165,20 @@ To use only a curated corpus (offline reproducibility):
 
 ## Review phase
 
-Configurable gate via [`scripts/review`](scripts/review) and [`review_config.yaml`](review_config.yaml). The project-analysis stage runs [`scripts/zz_generate_review_report.py`](scripts/zz_generate_review_report.py) last; if `output/review/summary.json` is absent it invokes `scripts/review` subprocess before writing `output/review/REVIEW_REPORT.md`.
+Configurable gate via [`scripts/review`](scripts/review) and [`review_config.yaml`](review_config.yaml). The project-analysis stage runs [`scripts/zz_generate_review_report.py`](scripts/zz_generate_review_report.py) last; it recomputes current source/domain findings for `output/review/REVIEW_REPORT.md`; `scripts/review` separately executes the configured stages and writes only local operational receipts.
 
-From the registered checkout prepared by the [offline quick start](docs/quickstart.md),
-use `uv run --no-sync python scripts/review --list` to inspect the available stages.
-The quick start describes the bundled offline evidence and manuscript workflow.
+List stages:
+
+```bash
+cd projects/templates/template_search_project && uv run python scripts/review --list
+```
+
+Run all enabled stages (from repo root):
+
+```bash
+uv run python projects/templates/template_search_project/scripts/review \
+  --project-root "$(pwd)/projects/templates/template_search_project"
+```
 
 ### Available stages
 
@@ -173,18 +187,18 @@ The quick start describes the bundled offline evidence and manuscript workflow.
 | `prerender_validation` | Source markdown gate | `infrastructure.validation.cli prerender` (`--repo-root` is `.` with project `cwd`) |
 | `markdown_links` | Repo link scan | `infrastructure.validation.cli links` |
 | `bibtex_validation` | BibTeX strict | `infrastructure.reference.citation.cli validate` |
-| `bibliography_completeness` | `[@key]` ↔ `.bib` | `src.analysis` (subprocess) |
-| `variables_resolved` | `{{TOKENS}}` | `src.analysis` |
+| `bibliography_completeness` | `[@key]` ↔ `.bib` | `template_search_project.analysis.analysis` (subprocess) |
+| `variables_resolved` | `{{TOKENS}}` | `template_search_project.analysis.analysis` |
 | `output_integrity` | `output/` | `infrastructure.validation.cli integrity` |
 | `test_suite_health` | pytest + coverage | subprocess |
-| `infrastructure_usage` | `infrastructure.*` imports | `src.analysis` |
-| `determinism_check` | cache / seed / temperature | `src.analysis` |
+| `infrastructure_usage` | `infrastructure.*` imports | `template_search_project.analysis.analysis` |
+| `determinism_check` | cache / seed / temperature | `template_search_project.analysis.analysis` |
 
 Disable a stage with `enabled: false` in `review_config.yaml`.
 
 ### Custom stages
 
-Add `stage_type: custom` and wire the subprocess in `scripts/review` to `src.analysis` (see that file’s `run_custom_stage`).
+Add `stage_type: custom` and wire the subprocess in `scripts/review` to `template_search_project.analysis.analysis` (see that file’s `run_custom_stage`).
 
 ## Related Capabilities
 
@@ -193,7 +207,7 @@ This project's full-text acquisition is the narrow `FulltextFetcher` in
 `paper.pdf_url` PDF download only, with no Unpaywall/OA resolution across
 arbitrary DOIs — and `src/` has no workflow-graph decomposition or composite
 reproducibility score over that text.
-[`template_literature_meta_analysis`](https://github.com/docxology/template/blob/main/projects/templates/template_literature_meta_analysis)
+[`template_literature_meta_analysis`](https://github.com/docxology/template/tree/main/projects/templates/template_literature_meta_analysis)
 is a candidate pattern to adopt here if this project's acquisition step
 grows to match: its `src/literature/fulltext_download.py` resolves full text
 via Unpaywall/OA/direct-PDF with graceful degradation, feeding
@@ -212,3 +226,17 @@ work — noted for future reference only.
 * [`docs/modules/literature-search-and-references.md`](https://github.com/docxology/template/blob/main/docs/modules/literature-search-and-references.md) — module overview.
 * [`docs/guides/literature-workflow-guide.md`](https://github.com/docxology/template/blob/main/docs/guides/literature-workflow-guide.md) — narrative tutorial.
 * [`infrastructure/search/AGENTS.md`](https://github.com/docxology/template/blob/main/infrastructure/search/AGENTS.md) and [`infrastructure/reference/AGENTS.md`](https://github.com/docxology/template/blob/main/infrastructure/reference/AGENTS.md) — infrastructure guides.
+
+## Optional gap-filler search (Monid)
+
+This exemplar stays **offline-by-default** and does not import Monid from
+`src/`. When an agent or operator already has MCP connectors or direct API
+keys configured, use those first. For uncovered web-search or data-endpoint
+gaps, the Layer-1 Monid gateway (`infrastructure/search/monid/`) provides
+`discover` / `inspect` / `run` with per-endpoint wallet pricing. Compare
+direct-provider USD/1k list prices via
+[`infrastructure/search/monid/PRICING.md`](../../../infrastructure/search/monid/PRICING.md);
+upstream skill:
+[`infrastructure/search/monid/SKILL.md`](../../../infrastructure/search/monid/SKILL.md).
+Requires `MONID_API_KEY` and spends prepaid balance — never wire into default
+CI or pipeline stages.

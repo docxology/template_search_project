@@ -1,0 +1,265 @@
+"""Independent current-reader semantic source and Office conversion replay."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+
+from infrastructure.reporting.native_format_acceptance_contracts import NativeArtifact
+from infrastructure.reporting.native_format_content_contracts import NativeContentContract
+from infrastructure.reporting.native_format_portable_custody import producer_path
+from infrastructure.reporting.release_readiness_snapshot import ArtifactSnapshot, SnapshotReader
+
+
+def replay_office_conversion(
+    root: Path,
+    directory: Path,
+    original: ArtifactSnapshot,
+    raw: dict[str, Any],
+    reader: SnapshotReader,
+    *,
+    run_id: str,
+    custody: dict[str, str],
+) -> ArtifactSnapshot:
+    """Replay exact Office input, conversion command and original PDF bytes."""
+    from infrastructure.reporting.native_format_acceptance_evidence import _file, _tool
+    from infrastructure.reporting.native_format_acceptance_checks import parse_native_bytes
+
+    kind = raw.get("kind")
+    if raw.get("schema_version") != "template-native-office-conversion-v2" or kind not in {"docx", "pptx"}:
+        raise ValueError("invalid actual Office conversion identity")
+    consumed = _file(raw.get("input"), reader)
+    pdf = _file(raw.get("pdf"), reader)
+    if consumed.path != directory / f"input.{kind}" or consumed.content != original.content:
+        raise ValueError("native Office did not consume exact source artifact")
+    if pdf.path != directory / "input.pdf" or raw.get("observation") != parse_native_bytes("pdf", pdf.content):
+        raise ValueError("native Office PDF bytes/structural observation differ")
+    tools = raw.get("tool_artifacts")
+    if not isinstance(tools, list) or len(tools) != 2:
+        raise ValueError("Office conversion omitted its actual process receipts")
+    version = _tool(tools[0], reader, run_id, "soffice", "office-version", ["--version"])
+    profile = producer_path(custody, root, directory / "office-profile")
+    filter_name = "writer_pdf_Export" if kind == "docx" else "impress_pdf_Export"
+    args = [
+        f"-env:UserInstallation={profile.as_uri()}",
+        "--headless",
+        "--nologo",
+        "--nodefault",
+        "--nolockcheck",
+        "--nofirststartwizard",
+        "--convert-to",
+        f"pdf:{filter_name}",
+        "--outdir",
+        str(producer_path(custody, root, directory)),
+        str(producer_path(custody, root, consumed.path)),
+    ]
+    conversion = _tool(tools[1], reader, run_id, "soffice", "office-conversion", args)
+    if any(version.get(key) != conversion.get(key) for key in ("executable", "executable_sha256")):
+        raise ValueError("Office probe and conversion used different executable bytes")
+    from infrastructure.project.native_reader_runtime_custody import replay_retained_native_reader_runtime
+
+    replay_retained_native_reader_runtime(
+        raw["reader_runtime_before"],
+        raw["reader_runtime_after"],
+        read_artifact=lambda binding: _file(binding, reader).content,
+        run_id=run_id,
+        executable=conversion["executable"],
+        executable_sha256=conversion["executable_sha256"],
+    )
+    return pdf
+
+
+def replay_html_source(
+    root: Path,
+    directory: Path,
+    scope: str,
+    artifact: NativeArtifact,
+    raw: dict[str, Any],
+    reader: SnapshotReader,
+    *,
+    run_id: str,
+    custody: dict[str, str],
+    deadline: float,
+    env: dict[str, str],
+) -> NativeContentContract:
+    """Reparse current admitted sources with reader-local Pandoc, without producer access."""
+    from dataclasses import replace
+    from infrastructure.reporting.native_format_current_pandoc import current_pandoc_reader
+    from infrastructure.reporting.native_format_acceptance_evidence import _file, _tool
+    from infrastructure.reporting.native_format_content_contracts import semantic_content_contract_from_ast
+    from infrastructure.reporting.native_format_semantic_source import (
+        BODY_SCHEMA,
+        semantic_source_plan,
+        semantic_contract_ast,
+        semantic_owned_sources,
+        semantic_parser_options,
+        semantic_lua_filters,
+    )
+    from infrastructure.reporting.native_web_mermaid_comparison import (
+        WEB_BODY_SCHEMA,
+        authored_context,
+        replay_web_mermaid_comparison,
+    )
+    from infrastructure.reporting.native_web_mermaid_semantic_source import admitted_web_semantic_input
+
+    content, sources, bibliographies = semantic_source_plan(root, scope, artifact, reader)
+    web = admitted_web_semantic_input(scope, artifact, reader, content, run_id=run_id)
+    fields = {
+        "schema_version",
+        "source",
+        "ast",
+        "tool",
+        "filters",
+        "bibliographies",
+        "contract",
+        "original_source",
+        "crossref_filter",
+    }
+    expected_schema = BODY_SCHEMA
+    if web is not None:
+        fields.add("web_projection")
+        expected_schema = WEB_BODY_SCHEMA
+    if set(raw) != fields or raw.get("schema_version") != expected_schema:
+        raise ValueError("invalid semantic source observation")
+    web_comparison_ast = None
+    if web is not None:
+        full_comparison = replay_web_mermaid_comparison(
+            root,
+            directory,
+            authored_context(root, scope, sources, web, reader),
+            web,
+            raw["web_projection"],
+            reader,
+            run_id=run_id,
+            custody=custody,
+            env=env,
+            deadline=deadline,
+        )
+        web_comparison_ast = semantic_contract_ast(root, scope, artifact, sources, full_comparison)
+        content = web.writer.content
+    consumed = _file(raw.get("source"), reader)
+    ast = _file(raw.get("ast"), reader)
+    if consumed.path != directory / "semantic-source.md" or consumed.content != content:
+        raise ValueError("semantic parse consumed different reconstructed source")
+    if ast.path != directory / "semantic-ast.json":
+        raise ValueError("semantic AST belongs to another attempt")
+    contract = semantic_content_contract_from_ast(
+        artifact.id,
+        (*sources, *bibliographies),
+        semantic_contract_ast(root, scope, artifact, sources, ast.content),
+    )
+    from infrastructure.reporting.native_format_semantic_original import replay_original_source
+
+    contract = replay_original_source(
+        root,
+        directory,
+        (*semantic_owned_sources(root, scope, artifact, sources), *bibliographies),
+        contract,
+        raw["original_source"],
+        reader,
+        run_id=run_id,
+        custody=custody,
+        env=env,
+        deadline=deadline,
+        web_comparison_ast=web_comparison_ast,
+    )
+    if artifact.id != "manuscript:html" and not (artifact.id.startswith("section:") and artifact.id.endswith(":html")):
+        contract = replace(
+            contract,
+            blockers=(*contract.blockers, f"{artifact.id}: domain projection is not a literal full manuscript"),
+        )
+    if raw.get("contract") != contract.to_dict():
+        raise ValueError("source semantic contract is not derived from actual admitted AST bytes")
+    original_args = [str(producer_path(custody, root, consumed.path)), *semantic_parser_options(root, scope)]
+    filters = raw.get("filters")
+    selected_filters = semantic_lua_filters(has_crossref=raw["crossref_filter"] is not None)
+    if not isinstance(filters, list) or len(filters) != len(selected_filters):
+        raise ValueError("semantic source omitted the canonical Source Lua filters")
+    sdk_root = Path(__file__).absolute().parents[2]
+    sdk_reader = SnapshotReader(sdk_root)
+    filter_bytes = []
+    for index, (entry, selected) in enumerate(zip(filters, selected_filters, strict=True)):
+        held = sdk_reader.read(selected.relative_to(sdk_root).as_posix())
+        copied = _file(entry.get("consumed"), reader)
+        if (
+            entry.get("source") != {"path": held.relative, "sha256": held.sha256}
+            or copied.path != directory / f"semantic-filter-{index}.lua"
+            or copied.content != held.content
+        ):
+            raise ValueError("semantic Lua filter differs from current source")
+        filter_bytes.append(held.content)
+        original_args.extend(["--lua-filter", str(producer_path(custody, root, copied.path))])
+    expected_bibs = [{"path": path, "sha256": hashlib.sha256(data).hexdigest()} for path, data in bibliographies]
+    if raw.get("bibliographies") != expected_bibs:
+        raise ValueError("semantic bibliography source identity differs")
+    crossref_child = raw["crossref_filter"]
+    if crossref_child is not None:
+        from infrastructure.reporting.native_crossref_replay import CrossrefFilterReaderOperation
+        from infrastructure.reporting.native_format_joint_source import require_native_operation
+        from infrastructure.reporting.native_crossref_pair import parent_observation, parent_launcher_binding
+
+        operation = require_native_operation(reader)
+        CrossrefFilterReaderOperation(
+            operation.source, crossref_child, reader, scope=scope, run_id=run_id, deadline=deadline
+        ).replay()
+        wrapper = _file(parent_launcher_binding(parent_observation(crossref_child, reader)), reader)
+        original_args.extend(["--filter", str(producer_path(custody, root, wrapper.path))])
+    for index, (_, data) in enumerate(bibliographies):
+        bib = reader.read((directory / f"semantic-bibliography-{index}.bib").relative_to(root).as_posix())
+        if bib.content != data:
+            raise ValueError("semantic bibliography consumed bytes differ")
+        original_args.append(f"--bibliography={producer_path(custody, root, bib.path)}")
+    if bibliographies:
+        original_args.extend(["--citeproc", "--metadata=link-citations:true"])
+    transcript = _tool(raw["tool"]["artifact"], reader, run_id, "pandoc", "semantic-pandoc", original_args)
+    if transcript.get("stdout", "").encode() != ast.content:
+        raise ValueError("semantic AST differs from original Pandoc stdout")
+    with current_pandoc_reader(
+        root, reader, env=env, deadline=deadline, purpose="html-projected-ast", crossref=crossref_child is not None
+    ) as current:
+        source = current.runtime.freeze("source.md", content)
+        args = [str(source), *semantic_parser_options(root, scope)]
+        for index, content_bytes in enumerate(filter_bytes):
+            filter_path = current.runtime.freeze(f"filter-{index}.lua", content_bytes)
+            args.extend(["--lua-filter", str(filter_path)])
+        if current.crossref is not None:
+            args.extend(["--filter", current.crossref])
+        for index, (_, data) in enumerate(bibliographies):
+            bib_path = current.runtime.freeze(f"bibliography-{index}.bib", data)
+            args.append(f"--bibliography={bib_path}")
+        if bibliographies:
+            args.extend(["--citeproc", "--metadata=link-citations:true"])
+        if current.crossref is not None:
+            result, _ = current.source_crossref_tool(
+                args, "current-html-projected-ast", scope=scope, output_format="json"
+            )
+        else:
+            result = current.tool("pandoc", args, "current-html-projected-ast")
+        independent = semantic_content_contract_from_ast(
+            artifact.id,
+            (*sources, *bibliographies),
+            semantic_contract_ast(root, scope, artifact, sources, result["stdout"].encode()),
+        )
+        if contract.blockers != (
+            *independent.blockers,
+            *raw["original_source"]["survival"]["blockers"],
+        ) and artifact.id.startswith(("section:", "manuscript:")):
+            raise ValueError("independent source unsupported obligations differ")
+        independent = replace(
+            independent,
+            blockers=(*independent.blockers, *raw["original_source"]["survival"]["blockers"]),
+            original_ast_sha256=contract.original_ast_sha256,
+            original_source_occurrences=contract.original_source_occurrences,
+        )
+        expected = contract.to_dict()
+        actual = independent.to_dict()
+        expected.pop("ast_sha256", None)
+        actual.pop("ast_sha256", None)
+        if artifact.id != "manuscript:html" and not artifact.id.startswith("section:"):
+            actual["blockers"] = list(contract.blockers)
+        if expected != actual:
+            raise ValueError("independent reader source AST semantics differ")
+    if not sdk_reader.unchanged():
+        raise ValueError("current reader semantic SDK source changed")
+    return contract

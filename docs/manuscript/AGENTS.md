@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Markdown source, LaTeX preamble, and bibliography for the literature-search manuscript. Source sections may use `{{UPPER_SNAKE}}` placeholders. Run `scripts/z_generate_manuscript_variables.py` after `run_search_pipeline.py`: it writes `output/data/manuscript_variables.json` and substitutes tokens into `output/manuscript/*.md` (plus copies `config.yaml` and `*.bib`). The PDF-rendering stage prefers `output/manuscript/` when it contains markdown (`infrastructure.rendering.pipeline._resolve_manuscript_dir`), so the PDF reflects resolved values. `src.analysis.validate_variables_resolved` scans `output/manuscript/` when present, otherwise `docs/manuscript/`.
+Markdown source, LaTeX preamble, and bibliography for the literature-search manuscript. Source sections may use `{{UPPER_SNAKE}}` placeholders. Run `scripts/z_generate_manuscript_variables.py` after `run_search_pipeline.py`: it writes `output/data/manuscript_variables.json` and substitutes tokens into `output/manuscript/*.md` (plus copies `config.yaml` and `*.bib`). The PDF-rendering stage prefers `output/manuscript/` when it contains markdown (`infrastructure.rendering.pipeline.resolve_manuscript_dir`), so the PDF reflects resolved values. `template_search_project.analysis.analysis.validate_variables_resolved` scans `output/manuscript/` when present, otherwise `manuscript/`.
 
 ## Key files
 
@@ -19,12 +19,12 @@ Markdown source, LaTeX preamble, and bibliography for the literature-search manu
 ## Contracts
 
 - Do not hand-edit metrics that belong in `manuscript_variables.json`.
-- Citations use Pandoc citekeys present in the union of `docs/manuscript/*.bib`.
+- Citations use Pandoc citekeys present in the union of `manuscript/*.bib`.
 
 ## See also
 
 - [`SYNTAX.md`](SYNTAX.md) — Pandoc citation/cross-reference syntax for this manuscript.
-- [`../../../../docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/guides/manuscript-semantics.md) — Repository-wide canonical manuscript semantics.
-- [`../src/manuscript_variables.py`](../../src/manuscript_variables.py)
-- [`../scripts/z_generate_manuscript_variables.py`](../../scripts/z_generate_manuscript_variables.py)
+- [`../../../../docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md) — Repository-wide canonical manuscript semantics.
+- [`../src/publish/manuscript_variables.py`](../src/template_search_project/publish/manuscript_variables.py)
+- [`../scripts/z_generate_manuscript_variables.py`](../scripts/z_generate_manuscript_variables.py)
 - [`README.md`](README.md)

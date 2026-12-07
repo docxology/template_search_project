@@ -28,47 +28,39 @@ For navigation, [`README.md`](README.md) lists every doc by audience.
 
 ## Rule 2: Coverage Gate — 90% Floor on `src/`
 
-Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/_generated/COUNTS.md); the suite runs well above the 90% gate (set by the project `pyproject.toml` and re-enforced at the root pipeline).
+Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md); the declared floor is 90 percent branch coverage of the complete own-source surface. Earlier snapshots do not establish a current pass.
 
-Before modifying any file in `src/`, count the tests that exercise it. After modifying, run the coverage check from the registered project checkout described in the [offline quickstart](quickstart.md).
+Before modifying any file in `src/`, count the tests that exercise it. After modifying, run:
 
 ```bash
-MPLBACKEND=Agg uv run --no-sync pytest tests/ \
-    --cov=src \
+uv run pytest projects/templates/template_search_project/tests/ \
+    --cov=projects/templates/template_search_project/src \
     --cov-fail-under=90 \
     --cov-report=term-missing \
     -q
 ```
 
-The current margin leaves buffer before the gate; do not consume it gratuitously, and do not delete tests to make a number work — fix the gap.
+Report the actual executed selection and measured coverage. Do not omit source or delete tests to satisfy the floor.
 
 ---
 
-## Rule 3: The Thin-Orchestrator Boundary
+## Rule 3: The Declared Layer Boundary
 
-Unlike `template_code_project` (whose `src/` is `infrastructure`-free), this project's `src/` **does** import from infrastructure. The boundary is narrower and more specific:
+[`../manuscript/layer_contract.yaml`](../manuscript/layer_contract.yaml) names
+exact project adapters permitted to import generic platform APIs. Search
+orchestration delegates retrieval and enrichment to `infrastructure.search`;
+publication adapters use mature confined I/O, bibliography, and source-custody
+contracts. Domain algorithms remain in project `src/`; scripts invoke them.
+Do not maintain a contradictory second adapter allowlist in prose.
 
-| Module | May touch `infrastructure.search.*` | May touch `infrastructure.reference.citation.*` | May touch `infrastructure.llm.*` |
-|---|---|---|---|
-| `src/pipeline.py` | yes | yes | no |
-| `src/deep_search.py` | yes | yes | no |
-| `src/synthesis.py` | no | no | no — receives a duck-typed `llm: Callable[[str], str]` |
-| `src/llm_runtime.py` | no | no | yes (builds the runtime adapter) |
-| `src/figures.py`, `src/report.py`, `src/manuscript_variables.py`, `src/analysis.py`, `src/search_invariants.py` | no | no | no |
-
-**`src/pipeline.py` and `src/deep_search.py` are the only modules that touch `infrastructure.search.*`.** Every downstream module receives data through dataclass parameters or reads it from disk. This keeps the rest of the project testable without `pytest-httpserver` or a network connection.
-
-`src/dashboard.py` delegates dashboard assembly to
-`infrastructure.reporting.interactive_dashboard` through its
-`InteractiveDashboard`, `Invariant`, and `Panel` API.
-
-**`src/synthesis.py` does not depend on Ollama.** Its public functions (`synthesise_per_paper`, `synthesise_corpus`) accept a callable of shape `(str) -> str`. Tests pass a deterministic local function. Runtime callers build a real adapter via `src/llm_runtime.py::build_llm_callable`.
-
----
+`template_search_project.pipeline.synthesis` accepts a real
+`Callable[[str], str]`. A controlled callable tests synthesis behavior. Actual
+model acceptance separately binds transport, model identity, source/environment,
+consumed input, response, and finite budget evidence.
 
 ## Rule 4: "Show, Not Tell" Documentation
 
-When updating `docs/manuscript/` or any docs, refer to concrete file paths and concrete API surfaces, not vague descriptions.
+When updating `manuscript/` or any docs, refer to concrete file paths and concrete API surfaces, not vague descriptions.
 
 **BAD** (vague, unverifiable):
 ```markdown
@@ -77,11 +69,11 @@ Our pipeline uses standard literature-search APIs and produces a citation list.
 
 **GOOD** (concrete, linkable):
 ```markdown
-`src/pipeline.py::run_literature_pipeline` calls
+`src/template_search_project/pipeline/pipeline.py::run_literature_pipeline` calls
 `infrastructure.search.literature.LiteratureClient.search` against the backends
 listed in `project_config.search.sources`, then writes BibTeX entries via
 `infrastructure.reference.citation.paper_to_bibentry` to
-`docs/manuscript/references.bib`.
+`projects/templates/template_search_project/output/bibliography/references.bib`.
 ```
 
 **BAD**:
@@ -91,59 +83,58 @@ The deep-search stage runs the LLM on every paper.
 
 **GOOD**:
 ```markdown
-`src/deep_search.py::run_deep_search` invokes the callable returned by
-`src/llm_runtime.py::build_llm_callable` for each paper that survives
+`src/template_search_project/search/deep_search.py::run_deep_search` invokes the callable returned by
+`src/template_search_project/pipeline/llm_runtime.py::build_llm_callable` for each paper that survives
 enrichment, writing per-paper notes to
 `output/deep_search/<keyword_slug>/per_paper/<safe_id>.md`.
 ```
 
 ---
 
-## Rule 5: Determinism Policy
+## Rule 5: Core Defaults and Evidence
 
-This project is offline- and reproducibility-first. Four caches and one seeded LLM combine to produce byte-stable runs:
+Current `project_config` defaults are local search, abstract/fulltext enrichment
+disabled, `llm.enabled: false`, and `deep_search.enabled: false`. The core
+`analysis.scripts` allowlist is, in order:
 
-1. `infrastructure.search.literature.SearchCache` — keyed on canonical query identity; re-runs are cache hits.
-2. `infrastructure.search.literature.AbstractFetcher` — per-paper `<safe_id>.txt` under `output/cache/abs/`.
-3. `infrastructure.search.literature.FulltextFetcher` — per-paper `<safe_id>.{pdf,txt}` under `output/cache/pdf/`.
-4. BibTeX writer (`paper_to_bibentry` + `_disambiguate_citation_key`) — deterministic citation keys with alphabetical disambiguation.
-5. LLM — `seed=42`, `temperature=0.0`, model pinned via `config.llm.model` (default `gemma3:4b`).
+1. `run_search_pipeline.py`
+2. `y_generate_search_figures.py`
+3. `z_generate_manuscript_variables.py`
+4. `zz_generate_review_report.py`
+5. `zzz_build_dashboard.py`
 
-CI-safe defaults in `docs/manuscript/config.yaml`:
+Deep search and composition require explicit direct invocation. A disk-source
+producer record binds current configuration and consumed artifact bytes; it does
+not establish loaded-code custody or successful live-provider acceptance.
+Composition additionally binds the producer receipt, inputs, and S02 SHA, and
+hydration refuses stale/manual dependencies.
 
-```yaml
-search:
-  sources: [local]      # data/corpus.json — no network
-llm:
-  enabled: false        # no Ollama dependency
-deep_search:
-  enabled: false         # uses the retained supplemental review
-```
-
-Tests assume these defaults. When changing them, also update `tests/test_readme_config_consistency.py`.
-
----
+Local corpus/citation outputs can be compared for exact bytes with fixed inputs.
+Cache acquisition timestamps and actual provider/model receipts describe real
+operations. A model seed and temperature are configuration controls, not a
+promise of identical model responses. Canonical candidate jobs use the nominated
+candidate's measured `SOURCE_DATE_EPOCH` and retain its provenance.
 
 ## Rule 6: Style and Syntax Guides Govern Their Domains
 
 - [`style_guide.md`](style_guide.md) governs `src/*.py`, `tests/test_*.py`, `scripts/*.py` — mock prohibition, infrastructure-delegation table, dataclass standards, error-message format.
-- [`syntax_guide.md`](syntax_guide.md) governs `docs/manuscript/*.md` — Pandoc-crossref labels, the live `{{TOKEN}}` registry from `src/manuscript_variables.py`, the two-bib citation rule, and the figure label registry.
+- [`syntax_guide.md`](syntax_guide.md) governs `manuscript/*.md` — Pandoc-crossref labels, the live `{{TOKEN}}` registry from `src/template_search_project/publish/manuscript_variables.py`, the curated/generated citation rule, and the figure label registry.
 
 Do not apply code-style rules to manuscript prose, and do not apply manuscript syntax rules to Python source.
 
 ---
 
-## Rule 7: Keep generated output separate from source
+## Rule 7: `output/` Is Disposable — Never Edit Generated Files
 
-The entire `output/` tree (and the auto-populated files `docs/manuscript/references.bib`, `docs/manuscript/references_deep.bib`, `docs/manuscript/S01_literature_review.md`) is rewritten on every run. Editing those files has zero lasting effect.
+Generated outputs are regenerated from their declared producers. Authored `manuscript/*.md` and curated `manuscript/*.bib` remain source inputs; analysis preserves them. Historical published output is retained until a current producer run is explicitly admitted.
 
 If you need to change what a generated file contains, change the **generator**:
 
-- To change `docs/manuscript/references.bib` → modify `src/pipeline.py` or the inputs in `data/corpus.json` / `docs/manuscript/config.yaml`.
-- To change `docs/manuscript/references_deep.bib` → modify `src/deep_search.py` or `project_config.deep_search.keywords`.
-- To change `docs/manuscript/S01_literature_review.md` → modify `scripts/s_compose_literature_review.py`.
-- To change `output/figures/*.png` → modify `src/figures.py` and the matching call in `scripts/y_generate_search_figures.py`.
-- To change resolved tokens in `output/manuscript/*.md` → modify `src/manuscript_variables.py` (token definitions) or `docs/manuscript/*.md` (templates).
+- To change generated `output/bibliography/references.bib` → modify `src/template_search_project/pipeline/pipeline.py` or the inputs in `data/corpus.json` / `manuscript/config.yaml`.
+- To change generated `output/bibliography/references_deep.bib` → modify `src/template_search_project/search/deep_search.py` or `project_config.deep_search.keywords`.
+- To change generated `output/manuscript/S02_generated_literature_review.md` → modify its src composition module. Direct explicit `--output` authoring remains available.
+- To change `output/figures/*.png` → modify `src/template_search_project/publish/figures.py` and the matching call in `scripts/y_generate_search_figures.py`.
+- To change resolved tokens in `output/manuscript/*.md` → modify `src/template_search_project/publish/manuscript_variables.py` (token definitions) or `manuscript/*.md` (templates).
 
 See [`output_conventions.md`](output_conventions.md) for the complete producer / consumer mapping.
 
@@ -151,25 +142,28 @@ See [`output_conventions.md`](output_conventions.md) for the complete producer /
 
 ## Verification Checklist
 
-Run these checks from the registered project checkout described in the [offline quickstart](quickstart.md).
+Run the declared project coverage gate, full public Ruff/type checks, repository
+no-mocks and layer-contract checks, and relevant real domain failure controls.
+Run this project separately from other `tests/` roots. Use `--cov-branch` and the
+90 percent floor; report actual outcomes, not stored counts. The optional review
+CLI is `scripts/review --list` from the project directory.
 
-```bash
-# 1. Tests pass and coverage gate is met
-MPLBACKEND=Agg uv run --no-sync pytest tests/ \
-    --cov=src \
-    --cov-fail-under=90 -q
+Controlled callable/protocol tests, actual unpaid-provider acceptance,
+installed-wheel acceptance, and rendered artifact evidence remain separate.
+Unsafe output/cache ancestry must refuse before external writes. Authored
+manuscript and curated bibliography bytes stay unchanged.
 
-# 2. No mocks anywhere in tests/
-grep -rE "unittest\.mock|MagicMock|@patch|create_autospec" \
-    tests/ || echo "Clean — no mocks found"
+## Optional gap-filler search (Monid)
 
-# 3. Flag scientific, reporting, or rendering imports beyond the dashboard adapter.
-grep -rHE 'from infrastructure\.(scientific|reporting|rendering)' src/ \
-    | grep -vFx 'src/dashboard.py:from infrastructure.reporting.interactive_dashboard import (' \
-    || echo "Clean — only the declared dashboard reporting import"
+This exemplar does **not** call Monid from `src/` — the default pipeline remains
+offline and cost-free. Precedence for live agents:
 
-# 4. The configurable review CLI is wired
-uv run --no-sync python scripts/review --list
-```
+1. User-configured MCP connectors and direct API keys (Paperclip, Exa, etc.).
+2. Monid (`infrastructure/search/monid/`) only for gaps — `discover` → `inspect`
+   → `run` with wallet pricing; requires `MONID_API_KEY`.
 
-Checks 2 and 3 must produce the "Clean" message. Check 4 must list the nine review stages without raising.
+Compare direct-provider list prices in
+[`infrastructure/search/monid/PRICING.md`](../../../../infrastructure/search/monid/PRICING.md).
+Skill routing: [`infrastructure/search/monid/SKILL.md`](../../../../infrastructure/search/monid/SKILL.md).
+Do not add Monid to default CI or project scripts without an explicit opt-in
+budget gate.

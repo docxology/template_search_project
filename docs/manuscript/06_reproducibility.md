@@ -1,6 +1,6 @@
 # Reproducibility {#sec:reproducibility}
 
-Reproducibility in computational research has well-documented prerequisites: open data, open code, and a deterministic build that can be re-run from scratch [@peng2011reproducible]. The bundled `docs/manuscript/config.yaml` is intentionally configured to satisfy all three for **strict reproducibility**:
+Reproducibility in computational research has well-documented prerequisites: open data, open code, and a deterministic build that can be re-run from scratch [@peng2011reproducible]. The bundled `manuscript/config.yaml` is intentionally configured to satisfy all three for **strict reproducibility**:
 
 1. `project_config.search.sources: [local]` consumes `data/corpus.json`, which is a curated and committed JSON corpus. No network is required to run the pipeline.
 2. `search.cache_dir: output/search/cache` writes deterministic JSON cache files; running the same query twice produces a byte-identical artifact tree (modulo timestamp metadata in the cache file itself).
@@ -13,10 +13,11 @@ Reproducibility in computational research has well-documented prerequisites: ope
 Replace the `sources` list with the desired backend set:
 
 ```yaml
-search:
-  query: "your topic"
-  sources: [arxiv, crossref]
-  crossref_mailto: "you@example.org"
+project_config:
+  search:
+    query: "your topic"
+    sources: [arxiv, crossref]
+    crossref_mailto: "you@example.org"
 ```
 
 A first live run populates `output/search/cache/`. Commit that directory to the repo and the pipeline becomes reproducible across machines without further configuration changes.

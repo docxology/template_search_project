@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Project-local agent-facing documentation. This is the operational rulebook for AI agents and contributors working inside the literature-discovery exemplar. Repo-wide literature references live under [`docs/modules/`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/modules) and [`docs/guides/`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/guides); manuscript-syntax canon lives at [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/guides/manuscript-semantics.md).
+Project-local agent-facing documentation. This is the operational rulebook for AI agents and contributors working inside the literature-discovery exemplar. Repo-wide literature references live under [`docs/modules/`](../../../../docs/modules/) and [`docs/guides/`](../../../../docs/guides/); manuscript-syntax canon lives at [`docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md).
 
 ## File Inventory
 
@@ -12,10 +12,10 @@ Project-local agent-facing documentation. This is the operational rulebook for A
 | [`AGENTS.md`](AGENTS.md) | This index |
 | [`agent_instructions.md`](agent_instructions.md) | Behavioural constraints for AI agents (read-first priority) — 7 rules + verification checklist |
 | [`architecture.md`](architecture.md) | Two-layer compliance, module-responsibilities table, idempotency contract |
-| [`testing_philosophy.md`](testing_philosophy.md) | Zero-mock + LLM-as-callable; live counts in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/_generated/COUNTS.md) |
-| [`rendering_pipeline.md`](rendering_pipeline.md) | Five-phase flow (search → compose → figures+vars → PDF → review); `config.yaml` controls; troubleshooting |
+| [`testing_philosophy.md`](testing_philosophy.md) | Zero-mock + LLM-as-callable; live counts in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md) |
+| [`rendering_pipeline.md`](rendering_pipeline.md) | Explicit core allowlist, opt-in deep composition, hydrated bibliography/S02 dependencies, rendering |
 | [`style_guide.md`](style_guide.md) | 7 rules: zero-mock, infrastructure delegation, thin orchestrator, show-not-tell, explicit paths, dataclass standards, error messages |
-| [`syntax_guide.md`](syntax_guide.md) | Pandoc-crossref labels, `{{TOKEN}}` registry from `src/manuscript_variables.py`, two-bibliography citation rule |
+| [`syntax_guide.md`](syntax_guide.md) | Pandoc-crossref labels, `{{TOKEN}}` registry from `src/template_search_project/publish/manuscript_variables.py`, curated/generated citation rule |
 | [`faq.md`](faq.md) | Architecture, testing, search, LLM, manuscript, common-pitfall answers |
 | [`quickstart.md`](quickstart.md) | Six-step first-run walkthrough |
 | [`output_conventions.md`](output_conventions.md) | Producer / consumer mapping for every artifact |
@@ -37,24 +37,28 @@ This sequence is intentional. Each document provides context the next assumes:
 
 **Read-first protocol.** Skipping `agent_instructions.md` is the most common source of errors: agents who skip it tend to introduce mocks (violating Rule 1 of `style_guide.md`), import `infrastructure.rendering` or `infrastructure.scientific` from `src/` (violating Rule 3 of `agent_instructions.md`), or hardcode numbers in manuscript prose (violating Rule 4 of `style_guide.md`).
 
-**Architecture isolation.** `src/pipeline.py` and `src/deep_search.py` are the only modules that touch `infrastructure.search.*`. `src/synthesis.py` takes a duck-typed `llm: Callable[[str], str]` argument so tests pass deterministic local functions and runtime callers pass the adapter from `src/llm_runtime.py`. Every other `src/` module is pure.
+**Declared layer boundary.** `manuscript/layer_contract.yaml` admits exact generic platform adapters, including mature confined I/O and source custody. Domain algorithms remain project-owned; synthesis accepts a real callable. Controlled functions exercise behavior without establishing actual model acceptance.
 
 **Zero-mock enforcement.** No `unittest.mock`, `MagicMock`, `@patch`, or `create_autospec` anywhere in `tests/`. The LLM is tested by passing a Python function — never a mock — to `synthesise_per_paper` / `synthesise_corpus`.
 
-**Show-not-tell.** Manuscript prose must reference concrete file paths and APIs. A reader of `02_methodology.md` should be able to open `src/pipeline.py` and find the named function within seconds.
+**Show-not-tell.** Manuscript prose must reference concrete file paths and APIs. A reader of `02_methodology.md` should be able to open `src/template_search_project/pipeline/pipeline.py` and find the named function within seconds.
 
-**Two bibliographies.** `docs/manuscript/references.bib` (single-query) and `docs/manuscript/references_deep.bib` (deep-search) coexist; Pandoc `--natbib` merges every `docs/manuscript/*.bib` at render time.
+**Curated and generated bibliographies.** Authored `manuscript/*.bib` remains unchanged. Producers write `output/bibliography/*.bib`; hydration retains curated definitions, rejects meaningful conflicts, and projects additional keys into `output/manuscript/generated_search.bib`. Renderers consume the hydrated union.
 
-**Alphabetical script order.** `run_*` < `s_*` < `y_*` < `z_*` < `zz_*` is enforced by `tests/test_script_order.py`. The composer must run before the resolver.
+**Explicit execution order.** Core analysis runs search, figures, hydration, review report, and dashboard through the five-script allowlist. Deep search and composition require direct opt-in execution. Composition binds the actual producer receipt/input bytes/S02 SHA; hydration refuses stale or manual substitutions.
 
 ## Verification Commands
 
-Follow the [offline quick start](quickstart.md) from the registered checkout for the native coverage gate. Check that tests avoid mocks and that `src/` avoids shared rendering, reporting, and scientific imports. Use `uv run --no-sync python scripts/review --list` to inspect the review stages from that checkout.
+Run the complete project suite separately with its declared 90 percent branch
+coverage floor, followed by public Ruff/type, no-mocks, layer-contract, and
+relevant domain controls. The optional project review CLI is `scripts/review
+--list`. See [`testing_philosophy.md`](testing_philosophy.md) for actual commands
+and evidence boundaries. Earlier count or coverage snapshots are historical.
 
 ## Contracts
 
-- Prefer linking to [`manuscript/config.yaml`](manuscript/config.yaml) as the single configuration reference.
-- Project-local commands run from the registered checkout. The quick start identifies commands that run from the separate Template checkout.
+- Prefer linking to [`../manuscript/config.yaml`](../manuscript/config.yaml) as the single configuration reference.
+- Paths in docs assume execution from the repository root (`template/`) unless stated otherwise.
 - Cross-references inside this directory use relative links.
 
 ## Cross-References
@@ -63,7 +67,7 @@ Follow the [offline quick start](quickstart.md) from the registered checkout for
 - [`../AGENTS.md`](../AGENTS.md) — project-level overview.
 - [`../pyproject.toml`](../pyproject.toml) — coverage-gate settings (`fail_under = 90`, `branch = true`).
 - [`../tests/conftest.py`](../tests/conftest.py) — `sys.path` setup and `MPLBACKEND=Agg`.
-- [`manuscript/AGENTS.md`](manuscript/AGENTS.md) — manuscript-directory protocol.
-- [`manuscript/SYNTAX.md`](manuscript/SYNTAX.md) — project-local Pandoc syntax overlay.
-- [`../src/AGENTS.md`](../src/AGENTS.md) — `src/` module-level guide.
-- [Template agent guide](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/AGENTS.md) — root template documentation.
+- [`../manuscript/AGENTS.md`](../manuscript/AGENTS.md) — manuscript-directory protocol.
+- [`../manuscript/SYNTAX.md`](../manuscript/SYNTAX.md) — project-local Pandoc syntax overlay.
+- [`../src/AGENTS.md`](../src/template_search_project/AGENTS.md) — `src/` module-level guide.
+- [`../../../AGENTS.md`](../../../AGENTS.md) — root template documentation.
