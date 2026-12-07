@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the interactive search-coverage dashboard for template_search_project.
 
-Reads ``output/corpus.json`` and (optionally) ``output/deep_search/aggregate.json``
+Reads ``output/corpus.json`` and an explicitly selected optional ``--aggregate``
 and emits:
 
   - 5 Plotly panels: per-source / per-year / per-venue distributions,
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,12 +25,32 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 THIS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = THIS_DIR.parent
-# PROJECT_ROOT is projects/templates/<name>/; repo root is three levels above it.
-REPO_ROOT = PROJECT_ROOT.parents[2]
-sys.path.insert(0, str(PROJECT_ROOT))
-sys.path.insert(0, str(REPO_ROOT))
+# Discover Git from this project in either canonical or standalone layouts.
+# The actual containing checkout remains the <repo-root> path placeholder.
+try:
+    REPO_ROOT = Path(
+        subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=PROJECT_ROOT,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+        ).strip()
+    ).resolve()
+except (OSError, subprocess.SubprocessError):
+    REPO_ROOT = PROJECT_ROOT
+# Select the declared SDK before exposing domain source; no ancestor imports.
+_original_import_paths = sys.path[:]
+try:
+    sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+    from _search_sdk_bootstrap import select_platform_sdk
 
-from src.dashboard import (  # noqa: E402
+    select_platform_sdk(PROJECT_ROOT)
+finally:
+    sys.path[:] = _original_import_paths
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from template_search_project.publish.dashboard import (  # noqa: E402
     build_dashboard,
     compute_payload,
     filter_papers,
@@ -56,8 +77,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--aggregate",
         type=Path,
-        default=OUTPUT / "deep_search" / "aggregate.json",
-        help="optional deep-search aggregate (default: output/deep_search/aggregate.json)",
+        default=None,
+        help="explicit optional deep-search aggregate; default core omits historical deep output",
     )
     p.add_argument("--year-min", type=int, default=None)
     p.add_argument("--year-max", type=int, default=None)

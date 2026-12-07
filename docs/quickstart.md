@@ -1,52 +1,63 @@
-# Run the bundled offline fixture
+# Quickstart
 
-The bundled configuration uses the local corpus. Live backends,
-network enrichment, and LLM synthesis require explicit configuration.
-The [configuration reference](configuration.md) lists the defaults.
+The shipped core analysis uses the local corpus and disables remote enrichment,
+LLM synthesis, and deep search. Install declared dependencies and required
+rendering tools before these commands, executed from the repository root.
 
-## Set up the pinned template and project
+## Verify current project behavior
 
-From a clean checkout of this project:
-
-```sh
-search_source="$PWD"
-git clone https://github.com/docxology/template.git ../search-renderer
-cd ../search-renderer
-git checkout --detach 87704feae0a4490ef7dad9c931d268e8c30273c2
-uv sync --locked --no-dev
-mkdir -p projects/working
-search_project="$PWD/projects/working/template_search_project"
-git -C "$search_source" worktree add --detach "$search_project" HEAD
-cd "$search_project"
-uv sync --locked --python 3.14 --extra dev --extra rendering --extra llm
+```bash
+uv run --no-sync --offline pytest projects/templates/template_search_project/tests/ \
+  --cov=projects/templates/template_search_project/src --cov-branch \
+  --cov-fail-under=90
 ```
 
-The working project lives inside the pinned checkout because the runner
-executes its manuscript hydration script in a confined project directory.
+Report actual current outcomes and measured coverage. Earlier snapshots do not
+guarantee a fresh pass.
 
-## Analyze the local corpus and prepare the manuscript
+## Run canonical core analysis
 
-From the detached project directory:
-
-```sh
-mv output ../template_search_project_snapshot
-mkdir -p output
-cp -a ../template_search_project_snapshot/deep_search output/
-MPLBACKEND=Agg uv run --no-sync python scripts/run_search_pipeline.py --no-llm
-MPLBACKEND=Agg uv run --no-sync python scripts/y_generate_search_figures.py
-uv run --no-sync python scripts/z_generate_manuscript_variables.py
+```bash
+uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
+  --project templates/template_search_project --mode core --stage analysis
 ```
 
-These commands regenerate the single-query results, bibliography, and
-plots. The committed deep-search material supplies the evidence behind
-the supplemental review. The deep-search pipeline is disabled by default.
-The original checkout retains its tracked publication snapshot.
+The explicit allowlist runs search, figures, hydration, review report, and
+dashboard. Search writes `output/search/results.json`, `output/corpus.json`,
+`output/bibliography/references.bib`, and a reading report. Hydration copies
+source markdown/config/curated references to `output/manuscript/`, substitutes
+variables, and projects additional citations into `generated_search.bib`.
+Authored markdown/BibTeX remains unchanged.
 
-To verify the native code from the detached project directory:
+## Render and validate
 
-```sh
-MPLBACKEND=Agg uv run --no-sync pytest tests --cov=src --cov-fail-under=90 -q
+```bash
+uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
+  --project templates/template_search_project --mode core --stage render_pdf
+uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
+  --project templates/template_search_project --mode core --stage validate
 ```
 
-The [rendering guide](rendering_pipeline.md) explains how to turn the
-resolved manuscript and figures into PDF, HTML, and slide decks.
+Canonical execution uses the nominated candidate's measured epoch and selected
+renderer with actual artifact receipts. Installed tools are required; dependency
+installation is separate from offline analysis. See
+[`rendering_pipeline.md`](rendering_pipeline.md) for the artifact flow.
+
+## Explicit unpaid discovery and synthesis
+
+Select remote backends, licensed fulltext scope, and a local model deliberately.
+Convenience search/deep CLIs consume project configuration. The separate
+`scripts/_run_unpaid_acceptance.py --mode live` lane records bounded actual
+provider/model/source/input evidence. Paid providers remain optional and are
+excluded from required unpaid acceptance.
+
+For generated deep composition, configure/enable the explicit producer, then run
+`run_deep_search.py`, `s_compose_literature_review.py`, and
+`z_generate_manuscript_variables.py` with consistent configuration. Composition
+requires a current producer record and writes generated S02 under
+`output/manuscript/`; hydration checks exact receipt/input/SHA dependencies.
+The default core allowlist does not launch those opt-in producers.
+
+A model seed does not guarantee repeatability. Controlled tests, artifact
+snapshots, actual unpaid-provider acceptance, rendered output, and installed
+wheel acceptance are distinct evidence.

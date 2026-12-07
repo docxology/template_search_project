@@ -3,15 +3,15 @@
 
 Reads ``output/search/results.json`` (produced by
 ``run_search_pipeline.py``), generates three PNG figures via the
-``src.figures`` module, and prints each output path on stdout for the
-infrastructure manifest collector.
+``template_search_project.publish.figures`` module, and prints each output
+path on stdout for the infrastructure manifest collector.
 
 This script is a **thin orchestrator**: every plotting decision lives in
-``src/figures.py``.
+``src/template_search_project/publish/figures.py``.
 
 Exit codes:
     0   figures written successfully
-    2   no search results available — graceful skip (allow_skip stage trick)
+    2   no search results available — producer skip; required analysis rejects it
 """
 
 from __future__ import annotations
@@ -21,15 +21,20 @@ import sys
 from pathlib import Path
 
 _project_root = Path(__file__).resolve().parent.parent
-# Project lives at projects/templates/<name>/; repo root is three levels up.
-_repo_root = _project_root.parents[2]
-sys.path.insert(0, str(_project_root))
+# Select the declared SDK before exposing domain source; no ancestor imports.
+_original_import_paths = sys.path[:]
+try:
+    sys.path.insert(0, str(_project_root / "scripts"))
+    from _search_sdk_bootstrap import select_platform_sdk
+
+    select_platform_sdk(_project_root)
+finally:
+    sys.path[:] = _original_import_paths
 sys.path.insert(0, str(_project_root / "src"))
-sys.path.insert(0, str(_repo_root))
 
 from infrastructure.core.logging.utils import get_logger
 
-from src.figures import generate_all_figures, load_search_result
+from template_search_project.publish.figures import generate_all_figures, load_search_result
 
 logger = get_logger(__name__)
 
@@ -56,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    project_root = Path(args.project_root).resolve()
+    project_root = Path(args.project_root).absolute()
     results_path = Path(args.results).resolve() if args.results else project_root / "output" / "search" / "results.json"
     figures_dir = Path(args.figures_dir).resolve() if args.figures_dir else project_root / "output" / "figures"
 

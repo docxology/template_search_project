@@ -2,8 +2,8 @@
 """Thin orchestrator: search → enrich → BibTeX → LLM → reading report.
 
 All logic lives in :mod:`template_search_project.pipeline`,
-:mod:`template_search_project.synthesis`, :mod:`template_search_project.report`,
-and :mod:`template_search_project.search_pipeline_cli` (under ``src/``). This
+:mod:`template_search_project.pipeline.synthesis`, :mod:`template_search_project.analysis.report`,
+and :mod:`template_search_project.search.search_pipeline_cli` (under ``src/``). This
 script's job is purely to wire those functions to the filesystem, the optional
 local Ollama server, and the command-line argument set.
 
@@ -11,7 +11,7 @@ Usage:
 
     uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py
     uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py \
-        --config projects/templates/template_search_project/docs/manuscript/config.yaml \
+        --config projects/templates/template_search_project/manuscript/config.yaml \
         --no-llm
 
 Environment:
@@ -24,17 +24,21 @@ import argparse
 import sys
 from pathlib import Path
 
-# Add project src/ + repo root to path so we can import the package and infrastructure.
 _project_root = Path(__file__).resolve().parent.parent
-# Project lives at projects/templates/<name>/; repo root is three levels up.
-_repo_root = _project_root.parents[2]
-sys.path.insert(0, str(_project_root))
-sys.path.insert(0, str(_project_root / "src"))
-sys.path.insert(0, str(_repo_root))
+# Select the declared SDK before exposing domain source; no ancestor imports.
+_original_import_paths = sys.path[:]
+try:
+    sys.path.insert(0, str(_project_root / "scripts"))
+    from _search_sdk_bootstrap import select_platform_sdk
 
-from src.config import load_project_config
-from src.dotenv import load_dotenv
-from src.search_pipeline_cli import run_search_pipeline_cli
+    select_platform_sdk(_project_root)
+finally:
+    sys.path[:] = _original_import_paths
+sys.path.insert(0, str(_project_root / "src"))
+
+from template_search_project.publish.config import load_project_config
+from template_search_project.pipeline.dotenv import load_dotenv
+from template_search_project.search.search_pipeline_cli import run_search_pipeline_cli
 
 # Load project-local .env early so PAPERCLIP_API_KEY (and any other
 # secrets) are available before the pipeline module builds backends.
@@ -46,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--config",
-        default=str(_project_root / "docs" / "manuscript" / "config.yaml"),
-        help="Path to docs/manuscript/config.yaml",
+        default=str(_project_root / "manuscript" / "config.yaml"),
+        help="Path to manuscript/config.yaml",
     )
     parser.add_argument(
         "--project-root",
@@ -71,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    project_root = Path(args.project_root).resolve()
+    project_root = Path(args.project_root).absolute()
     config = load_project_config(args.config)
     return run_search_pipeline_cli(args, project_root, config)
 

@@ -1,18 +1,6 @@
-# template_search_project — exemplar literature-search project.
-#
-# This pyproject is consumed two ways:
-#
-#   1. Workspace mode (the common case). The project is loaded from the
-#      monorepo root via the workspace's pythonpath; `infrastructure.*`
-#      is resolved via the root pyproject's `[tool.pytest.ini_options]`
-#      pythonpath and is therefore NOT listed in `dependencies` below
-#      (declaring it would be a phantom dependency since the repo does
-#      not publish `infrastructure` to PyPI).
-#
-#   2. Standalone clone (rare). If you copy this directory out of the
-#      monorepo, you MUST also bring `infrastructure/` along and add it
-#      to the Python path (e.g. with `pip install -e ./infrastructure`
-#      after writing a thin pyproject for it). See `docs/quickstart.md`.
+# Search uses the platform distribution as an explicit runtime dependency.
+# The local uv resolver supports this checkout; standalone installs use an admitted
+# platform 4.0.0 wheel and this project's wheel in a fresh selected environment.
 
 [build-system]
 requires = ["setuptools>=61.0"]
@@ -20,27 +8,34 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "template_search_project"
-# Must match CITATION.cff / codemeta.json / .zenodo.json / docs/manuscript/config.yaml,
-# which all read `0.1` — the string form of the published Zenodo deposits
-# (concept 10.5281/zenodo.21298894, version 10.5281/zenodo.21298895).
-version = "0.1"
+# Intended independent release; historical sidecars retain their published version.
+version = "0.2.0"
 description = "Configurable literature-search → BibTeX → LLM-synthesis pipeline built on infrastructure/search and infrastructure/reference."
 authors = [{name = "Daniel Ari Friedman", email = "daniel@activeinference.institute"}]
 license = {text = "MIT"}
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
 
 # Runtime dependencies for the *project-local* code in `src/`.
-# `infrastructure.*` is intentionally NOT listed (see header note).
 dependencies = [
+    "requests>=2.32.0",
+    "research-project-template==5.2.0",
+    # 6.21.4 is the first pypdf release with no open advisory: the pinned floors carried 18 advisories and 326 open Dependabot alerts in this repository. Do not lower this floor.
+    "pypdf>=6.21.4",
     "pyyaml>=6.0,<7.0",
     "matplotlib>=3.7,<4.0",
-    "pillow>=12.3.0",
+    # 13.0.0 is the first Pillow release with no open advisory: 12.3.0 carries 130 critical and 598 high alerts in this repository. Do not lower this floor.
+    "pillow>=13.0.0",
     "idna>=3.15",
     # `infrastructure/search/literature/backends.py` imports
     # `defusedxml.ElementTree` directly. Workspace mode picks it up
-    # transitively through `py-serializable`; project-local venvs need it
-    # declared explicitly.
+    # transitively through `py-serializable`; project-local venvs (used
+    # by `execute_pipeline.py --core-only`) need it declared explicitly.
     "defusedxml>=0.7,<1.0",
 ]
 
@@ -48,6 +43,7 @@ dependencies = [
 # Test surface — `pytest-httpserver` is used to drive the HTTP backends
 # in `infrastructure/search/literature/` without mocking network calls.
 dev = [
+    "pytest-timeout>=2.4.0",
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
     "pytest-httpserver>=1.0.8",
@@ -56,7 +52,8 @@ dev = [
 # and `uv sync --group llm` install the same deps when this project is
 # used standalone. Keep these in sync with the root pyproject.toml.
 rendering = [
-    "pypdf>=6.15.0",
+    # 6.21.4 is the first pypdf release with no open advisory: the pinned floors carried 18 advisories and 326 open Dependabot alerts in this repository. Do not lower this floor.
+    "pypdf>=6.21.4",
     "reportlab>=4.0.0",
 ]
 llm = [
@@ -66,9 +63,18 @@ llm = [
 ]
 
 [tool.setuptools]
-# Explicit package list so a future setuptools upgrade does not silently
-# auto-discover unintended top-level packages from this directory.
-packages = ["src"]
+# Retain the authored source-root initializer in the installed wheel.
+py-modules = ["__init__"]
+
+[tool.setuptools.packages.find]
+# Explicit src-anchored discovery: the exemplar's importable package lives at
+# `src/template_search_project` (nested unique-package layout), so an
+# editable/wheel install must expose `template_search_project.*` — not a
+# phantom top-level `src` module (packages = ["src"] predates the
+# SUBMODULAR-SEARCH-1 split). The include filter keeps discovery explicit —
+# no unintended top-level packages auto-discovered from this directory.
+where = ["src"]
+include = ["template_search_project*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -76,6 +82,18 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --tb=short --strict-markers"
+markers = [
+    "requires_ollama: requires a live Ollama server and model; excluded by default and explicitly opt in with -m requires_ollama. See docs/development/optional-dependencies.md",
+    "requires_docker: requires an explicitly prepared Docker daemon; excluded by default",
+    "network: requires explicitly enabled live network access; provider eligibility and credentials must be verified before execution",
+    "slow: mark test as slow running",
+    "bench: performance benchmark tests",
+    "benchmark: opt-in benchmark tests, including pytest-benchmark settings",
+    "performance: opt-in performance suite alias; excluded by default",
+    "long_running: heavy end-to-end test families; excluded by quick and release profiles",
+    "private_project: tests for private sidecar project tooling",
+    "external_fixture: tests requiring downloaded external fixture trees",
+]
 
 [tool.coverage.run]
 source = ["src"]
@@ -94,3 +112,12 @@ exclude_lines = [
 
 [tool.uv]
 # Inherits workspace settings from root pyproject.toml
+
+# Compatibility contract for this independent exemplar release.
+[tool.template]
+platform_version = "5.2.0"
+tested_python_versions = ["3.14", "3.15"]
+required_unpaid_capabilities = ["retrieval", "fulltext", "local-synthesis"]
+
+[tool.uv.sources]
+research-project-template = { path = "../../..", editable = true }

@@ -8,10 +8,13 @@ __pycache__/
 # Project-local virtualenvs (root .venv is shared)
 .venv/
 
-# Setuptools/uv build metadata — regenerated on install.
-*.egg-info/
-
 # Local secrets — never commit. See .env.example for the schema.
 .env
 .env.local
 output/search/cache/
+# Local artifacts (aligned with template_textbook convention)
+htmlcov/
+coverage_project.json
+.DS_Store
+.mypy_cache/
+.ruff_cache/

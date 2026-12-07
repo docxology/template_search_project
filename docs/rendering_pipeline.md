@@ -1,276 +1,150 @@
 # Rendering Pipeline: Configuration → Search → Manuscript → PDF
 
-The `docs/manuscript/` directory contains the narrative components of the search project. The full pipeline takes a `docs/manuscript/config.yaml` and `data/corpus.json` (or live API responses) and produces a publication-ready combined PDF. This document describes every phase, what it produces, which scripts run it, and how to troubleshoot failures.
+The configured core analysis reads the bundled `data/corpus.json`, writes generated
+artifacts under `output/`, and hydrates authored manuscript copies for rendering.
+The authored `manuscript/*.md` and curated `manuscript/*.bib` remain source inputs.
+Live retrieval, optional synthesis, and deep composition have explicit commands
+and separate evidence requirements.
 
-## Run the pinned renderer
+## Configured core analysis
 
-Complete the [offline quickstart](quickstart.md) first. Install Pandoc
-3.14, the matching [pandoc-crossref filter](https://github.com/lierdakil/pandoc-crossref/releases/tag/v0.3.26b),
-XeLaTeX with the packages in the
-[template run guide](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/RUN_GUIDE.md),
-and Mermaid CLI 12.2.0 with a Chrome headless shell for the inline diagrams.
-Put the renderer binaries on `PATH`. If Chrome is installed outside its
-usual location, set `PUPPETEER_EXECUTABLE_PATH` to its executable.
+`manuscript/config.yaml` declares `analysis.scripts` in this order:
 
-Run from the pinned template checkout:
-
-```sh
-env -u NODE_PATH -u NODE_OPTIONS uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/template_search_project
-uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/template_search_project
-```
-
-The combined PDF, HTML index, slides, and reports appear in the working
-project's `output/pdf/`, `output/web/`, `output/slides/`, and
-`output/reports/`. The renderer uses the hydrated copy in
-`output/manuscript/`. Maintain the source under
-[docs/manuscript/](manuscript/README.md).
-
-## The Five-Phase Flow
-
-The commands below use two roots from the quickstart. Run project scripts from the detached `search_project` checkout and shared pipeline stages from the pinned Template checkout. The full pipeline orders project scripts by filename. The offline fixture reuses the committed deep-search material.
-
-### Phase 1 — Search and Enrichment
-
-**Scripts**:
-- `scripts/run_deep_search.py` (alphabetically first when enabled)
-- `scripts/run_search_pipeline.py`
-
-**Commands**:
-```bash
-MPLBACKEND=Agg uv run --no-sync python scripts/run_search_pipeline.py --no-llm
-```
-
-For a separately configured deep-search run, run `uv run --no-sync python scripts/run_deep_search.py` first from the project root. The bundled offline configuration keeps that phase disabled.
-
-**Inputs**: `docs/manuscript/config.yaml` (`project_config.search`, `project_config.enrichment`, root `llm`, and `project_config.deep_search`) plus `data/corpus.json` when `project_config.search.sources` includes `local`.
-
-**`run_deep_search.py` outputs**:
-
-| File | Location | Producer |
+| Order | Script | Outputs and consumers |
 |---|---|---|
-| `aggregate.json` | `output/deep_search/` | `src/deep_search.py::run_deep_search` |
-| `aggregate_report.md` | `output/deep_search/` | same |
-| `run_summary.json` | `output/deep_search/` | same |
-| `<keyword_slug>/papers.json` | `output/deep_search/` | same |
-| `<keyword_slug>/reading_report.md` | `output/deep_search/` | same |
-| `<keyword_slug>/per_paper/<safe_id>.md` | `output/deep_search/` | LLM stage when enabled |
-| `references_deep.bib` | `docs/manuscript/` | `src/deep_search.py` |
+| 1 | `run_search_pipeline.py` | Local search results, corpus, generated bibliography, reading report, and summary |
+| 2 | `y_generate_search_figures.py` | Three diagnostic figures from `output/search/results.json` |
+| 3 | `z_generate_manuscript_variables.py` | Variables, hydrated markdown/config/curated bibliography copies, and additional generated citations |
+| 4 | `zz_generate_review_report.py` | Review-stage diagnostics and readable aggregation |
+| 5 | `zzz_build_dashboard.py` | Coverage dashboard from the current generated corpus |
 
-**`run_search_pipeline.py` outputs**:
+The allowlist excludes `run_deep_search.py`, `s_compose_literature_review.py`, and
+`_run_unpaid_acceptance.py`. The default dashboard omits historical deep aggregates.
+The normal config selects only the local backend, disables abstract/fulltext
+retrieval and synthesis, and disables deep search.
 
-| File | Location | Producer |
-|---|---|---|
-| `results.json` | `output/search/` | `src/pipeline.py::run_literature_pipeline` |
-| `cache/search_<hash>.json` | `output/search/` | `infrastructure.search.literature.SearchCache` |
-| `corpus.json` | `output/` | `infrastructure.search.literature.write_corpus` |
-| `enrichment_log.json` | `output/` | `src/pipeline.py` |
-| `reading_report.md` | `output/` | `src/report.py::write_reading_report` |
-| `run_summary.json` | `output/` | `src/pipeline.py` |
-| `references.bib` | `docs/manuscript/` | `src/pipeline.py` (via `infrastructure.reference.citation.paper_to_bibentry`) |
-| `llm/synthesis.md`, `llm/per_paper/<safe_id>.md` | `output/` | `src/synthesis.py` (when `config.llm.enabled`) |
-
-### Phase 2 — Compose the Literature Review
-
-**Script**: `scripts/s_compose_literature_review.py`
-
-**Command**:
 ```bash
-uv run --no-sync python scripts/s_compose_literature_review.py
+uv run python scripts/runner/execute_pipeline.py \
+  --project templates/template_search_project --mode core --stage analysis
 ```
 
-**Inputs**: `output/deep_search/aggregate.json` + per-keyword `papers.json` + per-paper notes.
-
-**Output**: `docs/manuscript/S01_literature_review.md` — a multi-section narrative grouped by deep-search keyword, with citations into `references_deep.bib`. The composer also writes `output/deep_search/composition_summary.json` for downstream tooling.
-
-The composer runs **between** the search runners (`run_*`) and the variable resolver (`z_*`) so the freshly composed S01 reaches the manuscript-mirroring stage. This ordering is enforced by `tests/test_script_order.py`.
-
-### Phase 3 — Figures and Manuscript Variables
-
-**Scripts**:
-- `scripts/y_generate_search_figures.py`
-- `scripts/z_generate_manuscript_variables.py`
-
-**Commands**:
-```bash
-uv run --no-sync python scripts/y_generate_search_figures.py
-uv run --no-sync python scripts/z_generate_manuscript_variables.py
-```
-
-**Inputs**: `output/search/results.json` (figures) + `docs/manuscript/config.yaml` + `output/deep_search/aggregate.json` when present (variables).
-
-**`y_generate_search_figures.py` outputs**:
-
-| File | Generator (in `src/figures.py`) |
+| Generated file | Producer |
 |---|---|
-| `output/figures/papers_per_source.png` | `plot_papers_per_source` |
-| `output/figures/year_histogram.png` | `plot_year_histogram` |
-| `output/figures/score_distribution.png` | `plot_score_distribution` |
+| `output/search/results.json` | Search CLI diagnostics |
+| `output/corpus.json` | Standard literature pipeline |
+| `output/bibliography/references.bib` | Standard generated citation database |
+| `output/reading_report.md` | Reading-report assembly |
+| `output/run_summary.json` | Search CLI summary |
+| `output/figures/papers_per_source.png` | Per-source figure |
+| `output/figures/year_histogram.png` | Year figure |
+| `output/figures/score_distribution.png` | Score figure |
+| `output/data/manuscript_variables.json` | Variable computation |
+| `output/manuscript/*.md` | Hydrated authored copies |
+| `output/manuscript/config.yaml` | Authored configuration copy |
+| `output/manuscript/*.bib` | Curated copies plus `generated_search.bib` |
+| `output/bibliography_projection.json` | Exact generated/curated/projected hashes and key origins |
+| `output/web/dashboard.html` | Coverage dashboard |
 
-**`z_generate_manuscript_variables.py` outputs**:
+Search and enrichment caches are runtime data. Their real cache timestamps are
+not deterministic publication evidence. Project consumers nominate the lexical
+project root for confined cache and artifact I/O; linked ancestors or leaves fail
+instead of redirecting generated writes into authored sources.
 
-| File | Content |
-|---|---|
-| `output/data/manuscript_variables.json` | `{ field: value }` mapping from `ManuscriptVariables` |
-| `output/manuscript/*.md` | Resolved copies of `docs/manuscript/*.md` (every `{{TOKEN}}` substituted) |
-| `output/manuscript/config.yaml` | Copy of `docs/manuscript/config.yaml` |
-| `output/manuscript/*.bib` | Copies of every `docs/manuscript/*.bib` (sorted) |
+## Explicit deep search and composition
 
-**Critical**: every `{{TOKEN}}` defined in the field set of `src/manuscript_variables.py::ManuscriptVariables` must resolve before Phase 4. If a token is unresolved, the literal `{{TOKEN_NAME}}` will appear in the rendered PDF. The `variables_resolved` review stage detects this; the `<deep-search not run>` sentinel is the exception (it is intentionally written when no aggregate exists).
-
-### Phase 4 — Render the Combined PDF
-
-**Script**: `scripts/pipeline/stage_03_render.py` at the **repository root** (not inside `projects/`).
-
-**Command**:
-```bash
-env -u NODE_PATH -u NODE_OPTIONS uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/template_search_project
-uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/template_search_project
-```
-
-**Inputs**: `output/manuscript/*.md` (resolved) + `docs/manuscript/config.yaml` + `docs/manuscript/preamble.md` + every `docs/manuscript/*.bib`.
-
-**Infrastructure modules involved**:
-
-| Module | Role |
-|---|---|
-| `infrastructure/rendering/pdf_renderer.py` | Orchestrates Pandoc → XeLaTeX |
-| `infrastructure/rendering/pipeline.py` | Resolves the manuscript root (prefers `output/manuscript/`) |
-| `infrastructure/rendering/manuscript_discovery.py` | Orders `*.md` files lexically (`S01_*` lands after `99_*`) |
-| `infrastructure/core/config/loader.py` | Reads `config.yaml` for title, authors, metadata |
-
-`PDFRenderer.render_combined` invokes Pandoc with `--natbib`, emits one LaTeX document, and runs BibTeX over `\bibliography{stem1,stem2,...}` built from every `docs/manuscript/*.bib` (sorted). Citations resolve uniformly across `references.bib` ∪ `references_deep.bib`.
-
-**Outputs**:
-- `output/pdf/template_search_project_combined.pdf` — final publication PDF
-- `output/pdf/` — LaTeX intermediates (`.tex`, `.aux`, `.log`)
-- `output/slides/` — per-section Beamer PDFs
-- `output/web/` — HTML versions
-
-### Refresh the current HTML reader
-
-Use the offline quickstart and the pinned render and validation above. The
-standard query supplies `references.bib`. The retained supplemental review
-comes from `S01_literature_review.md` and `references_deep.bib`, so the combined
-reader needs both files in the hydrated manuscript directory even with live
-deep search disabled. The HTML writer passes the two files to Pandoc
-citeproc. The PDF writer passes the same pair to BibTeX.
-
-To refresh the current reader, run the following from the source checkout.
-Set `search_project` to the detached checkout where output validation passed.
-
-```sh
-cp "$search_project/output/web/index.html" "$search_project/output/web/favicon.ico" docs/reader/web/
-cp "$search_project/output/web/assets/source-web-fonts.js" docs/reader/web/assets/
-for image in papers_per_source year_histogram score_distribution; do
-  cp "$search_project/output/figures/$image.png" docs/reader/figures/
-done
-uv run --no-sync pytest tests/test_current_reader.py -q
-```
-
-The test verifies that each cited bibliography entry really exists and has
-rendered text. It also checks that the supplement's authored citation keys
-reach the current reader. The original `output/` snapshot stays in place.
-
-### Phase 5 — Promote, Review, and Report
-
-**Optional artifact copy**, from the disposable Template checkout:
+Select the desired deep configuration and enable it explicitly. A local example
+also requires a local corpus path and the same enabled configuration for composition:
 
 ```bash
-uv run --no-sync python scripts/pipeline/stage_05_copy.py --project working/template_search_project
+uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
+  --enable --no-llm --corpus projects/templates/template_search_project/data/corpus.json
+uv run python projects/templates/template_search_project/scripts/s_compose_literature_review.py \
+  --enable --no-llm
 ```
 
-**Review aggregation**, from the detached project root after the local review stages have produced their reports:
+The configured `project_config.deep_search.sources` must include the chosen
+backend; the shipped disabled block has no selected deep sources. Change the
+configuration deliberately before running these commands. Explicit CLI keyword
+or model-disabling overrides must match between producer and composer.
+
+| Deep artifact | Role |
+|---|---|
+| `output/deep_search/<slug>/papers.json` | Actual per-keyword records and backend errors |
+| `output/deep_search/<slug>/reading_report.md` | Per-keyword reading report |
+| `output/deep_search/<slug>/per_paper/<safe_id>.md` | Paper metadata, abstract, and optional model note |
+| `output/deep_search/aggregate.json` | Deduplicated aggregate and citation keys |
+| `output/deep_search/aggregate_report.md` | Aggregate report |
+| `output/bibliography/references_deep.bib` | Full generated deep bibliography |
+| `output/deep_search/producer_receipt.json` | Current configuration/source snapshot and exact artifact hashes |
+| `output/manuscript/S02_generated_literature_review.md` | Generated supplement beside authored sections |
+| `output/deep_search/composition_summary.json` | Exact producer receipt, consumed inputs, and supplement hash |
+
+The producer dependency record is a disk-source snapshot. It establishes neither
+live provider execution nor loaded-code or installed-wheel acceptance. Partial
+backend, enrichment, or per-paper model failures retain diagnostics, mark the
+producer failed, and produce a nonzero deep CLI exit. Composition refuses missing,
+changed, failed, or differently configured producer dependencies. Absent deep
+output returns exit 2; a disabled deep producer logs its intentional skip and returns 0.
+
+Default composition writes the reserved generated S02 path. Explicit `--output`
+is a direct authoring command and never mirrors into another manuscript file.
+The authored `S01_literature_review.md` is preserved. Hydration can precede
+composition when S02 is absent; a present S02 requires a matching composition
+summary and exact current producer/input bytes. Disabled deep hydration removes
+only the reserved generated S02 and projects only the standard generated database.
+
+## Bibliography projection and hydration
+
+The two authored reference databases remain curated inputs. Standard and deep
+producers write their full databases under `output/bibliography/`. Hydration
+projects additional keys into `output/manuscript/generated_search.bib` so the
+renderer's bibliography union has one definition for each key. Equivalent
+curated entries retain their annotations; conflicting title, author, year,
+identifier, or common locator metadata fails visibly.
+
+Variables come from `compute_variables` in
+`src/template_search_project/publish/manuscript_variables.py`. Unresolved
+`{{TOKEN}}` markers remain visible to the variables review. The explicit
+`<deep-search not run>` sentinel records the disabled/unexecuted deep branch.
+
+## Rendering and review
 
 ```bash
-uv run --no-sync python scripts/zz_generate_review_report.py
+uv run python scripts/runner/execute_pipeline.py \
+  --project templates/template_search_project --mode core --stage render_pdf
 ```
 
-**Outputs**:
-- `output/working/template_search_project/template_search_project_combined.pdf` under the Template checkout — the promoted artifact (used by CI artifact upload and the multi-project executive report).
-- `output/review/stage_*.json`, `output/review/summary.json` — per-stage review outputs from `scripts/review`.
-- `output/review/REVIEW_REPORT.md` — human-readable aggregation written by `zz_generate_review_report.py`.
+The actual renderer prefers populated `output/manuscript/`. It consumes the
+hydrated markdown and the complete bibliography union in that selected directory,
+including generated additional citations and S02 when admitted. PDF rendering
+requires the configured Pandoc/LaTeX tools. Source checks or fixture receipts do
+not substitute for a successful current rendering.
 
-The review CLI (`scripts/review`) reads `review_config.yaml` to enable / disable stages. Available stages:
+The working PDF is
+`projects/templates/template_search_project/output/pdf/template_search_project_combined.pdf`.
+Copy/promotion places final artifacts under
+`output/templates/template_search_project/` when that stage succeeds. Runtime
+logs, checkpoints, receipts, and build intermediates remain local diagnostics.
 
-| Stage | Backend |
-|---|---|
-| `prerender_validation` | `infrastructure.validation.cli prerender` |
-| `markdown_links` | `infrastructure.validation.cli links` |
-| `bibtex_validation` | `infrastructure.reference.citation.cli validate` |
-| `bibliography_completeness` | `src/analysis.py::validate_bibliography_completeness` |
-| `variables_resolved` | `src/analysis.py::validate_variables_resolved` |
-| `output_integrity` | `infrastructure.validation.cli integrity` |
-| `test_suite_health` | pytest + coverage subprocess |
-| `infrastructure_usage` | `src/analysis.py::audit_infrastructure_imports` (subprocess) |
-| `determinism_check` | `src/analysis.py::check_determinism_artifacts` — inspects cache/run_summary/seed/temperature (no re-run) |
-
-## `config.yaml` Controls
-
-| YAML Key | Controls | Consumed by |
-|---|---|---|
-| `paper.title` | PDF title page and headers | `infrastructure/core/config/loader.py` → `pdf_renderer.py` |
-| `paper.version` | Title page metadata | same |
-| `authors[*]` | Author list | same |
-| `project_config.search.query` | Single-query search string; bound to `{{CONFIG_QUERY}}` | `src/pipeline.py`, `src/manuscript_variables.py` |
-| `project_config.search.sources` | Backends invoked (`arxiv`, `crossref`, `paperclip`, `local`); bound to `{{CONFIG_SOURCES}}` | same |
-| `project_config.search.year_min` / `year_max` | Defensive year filtering at search and aggregation | `src/pipeline.py` |
-| `project_config.search.max_results` | Cap on returned papers | `src/pipeline.py` |
-| `project_config.search.local_corpus` | Path to JSON corpus when `sources` includes `local` | `src/pipeline.py` |
-| `project_config.search.cache_dir`, `cache_ttl_seconds` | `SearchCache` location and TTL | `infrastructure.search.literature.SearchCache` |
-| `project_config.enrichment.fetch_abstracts`, `fetch_fulltext` | Per-paper enrichment toggles | `src/pipeline.py` |
-| `project_config.enrichment.abstract_cache_dir`, `fulltext_cache_dir`, `max_fulltext_chars` | Cache locations and truncation | `AbstractFetcher`, `FulltextFetcher` |
-| `llm.enabled` | Whether `synthesise_per_paper` and `synthesise_corpus` run | `scripts/run_search_pipeline.py` |
-| `llm.model`, `seed`, `temperature` | LLM determinism knobs | `src/llm_runtime.py::build_llm_callable` |
-| `llm.context_window`, `long_max_tokens`, `max_input_length`, `review_timeout` | Ollama runtime budgets | same |
-| `report.output_path`, `include_per_paper`, `include_corpus_synthesis` | Reading-report assembly | `src/report.py::write_reading_report` |
-| `project_config.deep_search.enabled` | Whether `run_deep_search.py` performs work (exits 2 when disabled) | `scripts/run_deep_search.py` |
-| `project_config.deep_search.keywords`, `max_results_per_keyword`, `sources` | Fan-out parameters | `src/deep_search.py` |
-| `project_config.deep_search.write_unified_bibtex`, `unified_bibtex_path` | `references_deep.bib` controls | same |
-| `project_config.references_path` | Override the standard BibTeX output path | `src/pipeline.py` |
+`scripts/review` reads `review_config.yaml`. Reviews cover bibliography and link
+validation, variable resolution, output integrity, test health, declared
+infrastructure usage, and inspection of determinism inputs. The determinism review
+inspects cache/config/seed fields; it does not execute a second model run or prove
+byte-identical model output.
 
 ## Troubleshooting
 
-### Unresolved `{{TOKEN}}` appears in PDF
-
-**Symptom**: literal `{{TOKEN_NAME}}` in the PDF.
-
-**Cause**: Phase 3 did not run, the token is not declared in `src/manuscript_variables.py::ManuscriptVariables`, or `output/manuscript/` is stale.
-
-**Fix**:
-```bash
-ls output/data/manuscript_variables.json
-uv run --no-sync python scripts/z_generate_manuscript_variables.py
-grep -rn "{{[A-Z_]*}}" output/manuscript/
-```
-
-### Undefined citation key, but the key is in `references_deep.bib`
-
-**Symptom**: `BIBTEX.UNDEFINED_KEY` errors during `prerender_validation`, even though `references_deep.bib` contains the key.
-
-**Cause**: `s_compose_literature_review.py` ran *after* `z_generate_manuscript_variables.py`, so `output/manuscript/references_deep.bib` is stale.
-
-**Fix**: From the detached project root, re-run the composer in Phase 2 **before** the resolver in Phase 3. The pre-render gate unions every `docs/manuscript/*.bib`; a missing or stale second file means deep-only keys fail.
-
-### LLM stage produced no output
-
-**Symptom**: `output/llm/` is missing or empty, even though `config.llm.enabled: true`.
-
-**Cause / fix**: `infrastructure.llm` could not be imported, or Ollama is unreachable. Both `run_search_pipeline.py` and `run_deep_search.py` log a warning and skip the synthesis stage entirely — they do **not** write a fake placeholder. Verify with `ollama list`, `ollama pull gemma3:4b`, and `uv sync --group llm`. See [`troubleshooting.md`](troubleshooting.md#llm-stage-produced-no-output).
-
-### `SearchCache` returns stale results
-
-**Symptom**: a config change to `project_config.search.year_min` / `year_max` / `query` has no effect.
-
-**Cause**: cache is keyed on canonical query identity; two callers with the same key share the cache.
-
-**Fix**: pass `--no-cache` to the script, or delete `output/search/cache/`, or set `project_config.search.cache_ttl_seconds` to expire entries.
-
-### Missing figure in PDF
-
-**Symptom**: broken image or missing figure reference.
-
-**Cause / fix**: Phase 3 did not run, or `output/search/results.json` is absent (`y_generate_search_figures.py` exits 2 when there is no input). Run `run_search_pipeline.py` first.
-
-```bash
-ls output/figures/*.png
-```
+- Missing variables or figures: run the configured core analysis first and
+  inspect the current results JSON and variables JSON.
+- Missing deep citations: match producer/composer overrides, inspect the producer
+  receipt and composition summary, then hydrate the generated bibliography union.
+- Changed or missing dependency receipt: rerun the actual selected producer;
+  historical files cannot establish a current composition.
+- Model failures: distinguish skipped optional construction from a failed actual
+  request. Required unpaid live acceptance uses `_run_unpaid_acceptance.py`, with
+  actual source/model/transcript custody; cached or fixture text does not pass it.
+- Cache misses or stale cache: query identity includes source selection, query,
+  result cap, and year filters. `--no-cache` bypasses reads; writes still occur.
+- Symlink refusal: choose the real project directory and real output parents.
+  Removing a generated alias is a deliberate local repair, not an automatic
+  deletion of an authored target.

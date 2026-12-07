@@ -1,0 +1,163 @@
+"""Input sanitization and security utilities for LLM operations.
+
+Validates and sanitizes LLM prompts before generation: strips dangerous
+patterns, normalizes whitespace, and enforces length limits. Called by
+LLMClient before each outbound request.
+"""
+
+import functools
+import html
+import re
+from pathlib import Path
+
+# Input rejection shares the canonical security exception contract.
+from infrastructure.core._validation import normalize_whitespace
+from infrastructure.core.exceptions import SecurityViolation
+from infrastructure.core.logging.utils import get_logger
+from infrastructure.core.security import get_security_validator
+
+logger = get_logger(__name__)
+
+
+class InputSanitizer:
+    """Comprehensive input sanitization for LLM operations."""
+
+    def __init__(self) -> None:
+        self._dangerous_patterns: list[str] | None = None
+
+    @property
+    def dangerous_patterns(self) -> list[str]:
+        """Lazy-load dangerous patterns from security validator."""
+        if self._dangerous_patterns is None:
+            self._dangerous_patterns = list(get_security_validator().dangerous_patterns)
+        return self._dangerous_patterns
+
+    def sanitize_prompt(self, prompt: str) -> str:
+        """Sanitize LLM prompt for security.
+
+        Args:
+            prompt: Raw prompt text
+
+        Returns:
+            Sanitized prompt text
+
+        Raises:
+            SecurityViolation: If prompt contains dangerous content
+        """
+        if not isinstance(prompt, str):
+            raise SecurityViolation("Prompt must be a string")
+
+        prompt = self._remove_control_characters(prompt)
+        self._check_dangerous_patterns(prompt)
+        prompt = self._escape_html_entities(prompt)
+        prompt = normalize_whitespace(prompt)
+        prompt = self._limit_length(prompt)
+
+        logger.debug(f"Sanitized prompt: {len(prompt)} characters")
+        return prompt
+
+    def validate_file_input(self, file_path: Path, allowed_extensions: list[str] | None = None) -> None:
+        """Reject LLM-provided file paths that are absolute, traversal-based, missing, or oversized.
+
+        Args:
+            file_path: Path to file
+            allowed_extensions: List of allowed file extensions
+
+        Raises:
+            SecurityViolation: If file input is unsafe
+        """
+        # LLM-provided paths must be relative: absolute paths from untrusted input
+        # risk referencing arbitrary system locations (e.g. /etc/passwd).
+        # Note: SecurityValidator.validate_file_path() allows absolute paths because
+        # it validates infrastructure-owned paths (output dirs, config files) which
+        # are trusted and always absolute. These are different threat models.
+        if file_path.is_absolute():
+            raise SecurityViolation("Absolute paths not allowed in LLM input")
+
+        # Resolve path to prevent traversal attacks
+        try:
+            resolved = file_path.resolve()
+        except (OSError, RuntimeError) as e:
+            raise SecurityViolation("Invalid file path") from e
+
+        # Check for directory traversal attempts
+        if ".." in str(file_path):
+            raise SecurityViolation("Directory traversal detected")
+        if not resolved.exists():
+            raise SecurityViolation("File not found")
+
+        # Check file extension
+        if allowed_extensions:
+            if resolved.suffix.lower() not in [ext.lower() for ext in allowed_extensions]:
+                raise SecurityViolation(f"File extension not allowed: {resolved.suffix}")
+
+        # Check file size (prevent DoS)
+        max_size = 50 * 1024 * 1024  # 50MB limit
+        file_stat = resolved.stat()
+        if file_stat.st_size > max_size:
+            raise SecurityViolation(f"File too large: {file_stat.st_size} bytes")
+
+    def sanitize_filename(self, filename: str) -> str:
+        """Strip path separators and control characters from an LLM-supplied filename.
+
+        Applies the same character scrubbing as ``SecurityValidator`` but trims
+        long names instead of rejecting them so callers can safely persist model
+        output without losing the whole request.
+
+        Args:
+            filename: Raw filename
+
+        Returns:
+            Sanitized filename safe for file operations
+
+        Raises:
+            SecurityViolation: If filename is empty, not a string, or otherwise invalid
+        """
+        if not isinstance(filename, str) or not filename:
+            raise SecurityViolation("Invalid filename")
+
+        sanitized = re.sub(r'[<>:"|?*\x00-\x1f\x7f-\x9f]', "_", filename)
+        sanitized = re.sub(r"[\/\\]", "_", sanitized)
+
+        if not sanitized.strip():
+            sanitized = "unnamed_file"
+
+        return sanitized[:255]
+
+    def _remove_control_characters(self, text: str) -> str:
+        """Remove control characters from text, preserving newlines, tabs, and spaces."""
+        return re.sub(r"[\x00-\x08\x0b-\x0c\x0e-\x1f\x7f-\x9f]", "", text)
+
+    def _check_dangerous_patterns(self, text: str) -> None:
+        """Check for dangerous patterns in text."""
+        for pattern in self.dangerous_patterns:
+            if re.search(pattern, text):  # patterns use inline (?i) flags; re.IGNORECASE is redundant
+                logger.warning(f"Dangerous pattern detected: {pattern}")
+                raise SecurityViolation("Dangerous content detected in input")
+
+    def _escape_html_entities(self, text: str) -> str:
+        """Escape HTML entities in LLM-bound prompts.
+
+        Intentional security measure: escaping angle brackets and quotes prevents
+        prompt injection via HTML/XML fragments in research text. LLM backends
+        receive the escaped form; callers should not unescape the result.
+        """
+        return html.escape(text, quote=True)
+
+    def _limit_length(self, text: str, max_length: int = 500000) -> str:
+        """Limit text length to prevent resource exhaustion."""
+        if len(text) > max_length:
+            logger.warning(f"Text truncated from {len(text)} to {max_length} characters")
+            return text[:max_length] + "...[truncated]"
+        return text
+
+
+@functools.lru_cache(maxsize=1)
+def get_input_sanitizer() -> InputSanitizer:
+    """Get the global input sanitizer instance (lazily initialized)."""
+    return InputSanitizer()
+
+
+def sanitize_llm_input(prompt: str) -> str:
+    """Convenience function for LLM input sanitization."""
+    return get_input_sanitizer().sanitize_prompt(prompt)
