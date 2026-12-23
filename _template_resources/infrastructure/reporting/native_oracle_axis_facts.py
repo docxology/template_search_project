@@ -109,8 +109,87 @@ def _census(
     documents = [items for scope, items in census.document_inputs if scope == spec.scope]
     if len(documents) != 1 or not documents[0]:
         raise ValueError("actual complete Source census omitted/repeated phase scope")
-    expected = documents[0]
-    if artifact.id.startswith("section:"):
+    return _document_census(artifact, spec.scope, documents[0], observer, pdf)
+
+
+def _section_html_membership(
+    artifact: NativeArtifact,
+    scope: str,
+    expected: tuple[tuple[str, str], ...],
+    observer: dict[str, Any],
+    fidelity: dict[str, Any],
+) -> None:
+    """Join the independently checked chapter parse to its full-context projection.
+
+    The producer and replay_html_source select the chapter via semantic_owned_sources
+    and slice the resolved full AST via semantic_contract_ast. Never compare the
+    selected AST's hash with the unsliced parser stdout.
+    """
+    body = _object(_object(observer.get("semantic_source")).get("body"))
+    projected = _object(body.get("contract"))
+    original = _object(body.get("original_source"))
+    owned = _object(_object(original.get("survival")).get("contract"))
+    page = _object(observer.get("content_contract"))
+    suffix = artifact.id.removeprefix("section:").removesuffix(":html")
+    roots = ("manuscript", "docs/manuscript", "output/manuscript")
+    paths = {f"projects/{scope}/{root}/{suffix}" for root in roots}
+    selected = tuple(row for row in expected if row[0] in paths)
+    if not suffix.endswith(".md") or len(selected) != 1:
+        raise ValueError("split HTML requires one exact scope-relative section input")
+
+    # Both parses consume the same separately admitted bibliography closure.
+    # Only the original chapter parse omits the other manuscript inputs.
+    raw = body.get("bibliographies")
+    references = () if raw == [] else ordered_source_inputs(raw)
+    if (
+        references is None
+        or any(not path.endswith(".bib") for path, _ in references)
+        or ordered_source_inputs(projected.get("sources")) != expected + references
+        or ordered_source_inputs(owned.get("sources")) != selected + references
+        or any(item.get("artifact_id") != artifact.id for item in (projected, owned, page))
+    ):
+        raise ValueError("split HTML changed the chapter, full source context or bibliography")
+    original_ast = _object(original.get("ast")).get("sha256")
+    if (
+        not _digest(original_ast)
+        or original_ast != owned.get("ast_sha256")
+        or original_ast != projected.get("original_ast_sha256")
+        or original_ast != fidelity.get("original_ast_sha256")
+        or not _digest(projected.get("ast_sha256"))
+        or projected["ast_sha256"] != fidelity.get("projected_ast_sha256")
+        or not isinstance(owned.get("source_occurrences"), list)
+        or owned["source_occurrences"] != projected.get("original_source_occurrences")
+        or not isinstance(projected.get("source_occurrences"), list)
+        or any(
+            page.get(key) != projected[key]
+            for key in (
+                "sources",
+                "ast_sha256",
+                "original_ast_sha256",
+                "source_occurrences",
+                "original_source_occurrences",
+            )
+        )
+    ):
+        raise ValueError("split HTML lost the original or projected section AST occurrence binding")
+
+
+def _document_census(
+    artifact: NativeArtifact,
+    scope: str,
+    expected: tuple[tuple[str, str], ...],
+    observer: dict[str, Any],
+    pdf: dict[str, Any],
+) -> tuple[str, ...]:
+    """Interpret checked observations against the scope's complete held input order."""
+    split_html = artifact.format == "html" and artifact.id.startswith("section:") and artifact.id.endswith(":html")
+    if split_html and (
+        "semantic_source" not in observer
+        or any(key in observer for key in ("office_complete_source", "manuscript_projection", "scientific_pdf_source"))
+        or pdf.get("source_predicates") is not None
+    ):
+        return (artifact.id + ": complete split HTML semantic source is unavailable",)
+    if artifact.id.startswith("section:") and not split_html:
         suffix = artifact.id.removeprefix("section:").rsplit(":", 1)[0]
         expected = tuple(row for row in expected if row[0].endswith("/" + suffix))
         if len(expected) != 1:
@@ -160,6 +239,8 @@ def _census(
             )
             and ordered_source_inputs(fidelity["source_bytes"]) == actual
         ):
+            if split_html:
+                _section_html_membership(artifact, scope, expected, observer, fidelity)
             return tuple(fidelity["blockers"])
     return (artifact.id + ": complete original/projected semantic node census remains unjoined",)
 
@@ -453,6 +534,86 @@ def _pdf_witness(witness_value: object, plan_value: object, label: str) -> tuple
     return reasons
 
 
+def _pdf_page_pair(result: dict[str, Any], count: int) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Identify each side by its PDF and the exact sequence of encoded page rasters."""
+    pages = result["pages"]
+    left, right = result.get("input_sha256"), result.get("reference_sha256")
+    if not _digest(left) or not _digest(right) or len(pages) != count:
+        raise ValueError("whole PDF reproduction changed the reference or page count")
+    checks = ("glyphs_match", "links_match", "vectors_match", "pixels_match")
+    for index, page in enumerate(pages, 1):
+        if (
+            not isinstance(page, dict)
+            or type(page.get("page")) is not int
+            or page["page"] != index
+            or not _digest(page.get("raster_sha256"))
+            or not _digest(page.get("reference_raster_sha256"))
+            or any(page.get(field) is not True for field in checks)
+        ):
+            raise ValueError("whole PDF reproduction changed the ordered native pages")
+    return (
+        (result["input_sha256"], *(page["raster_sha256"] for page in pages)),
+        (result["reference_sha256"], *(page["reference_raster_sha256"] for page in pages)),
+    )
+
+
+def _pdf_reproductions(current: dict[str, Any], original_parity: object) -> tuple[str, ...]:
+    """Join actual page comparisons to the two authenticated roles on both runs."""
+    label = "PDF independent current reference reproduction"
+    missing = (label + ": complete actual component witness is unavailable",)
+    reproductions = _object(current.get("every_page_reproduction"))
+    fresh = _object(current.get("current_reference"))
+    references = _object(fresh.get("references"))
+    labels = ("uninstrumented", "instrumented")
+    if set(reproductions) != set(labels):
+        return missing
+    expected = _object(original_parity).get("pages")
+    if not isinstance(expected, list) or not expected:
+        return missing
+
+    observations = {
+        **reproductions,
+        "original instrumentation": current.get("original_instrumentation_noninterference"),
+        "current instrumentation": fresh.get("instrumentation_noninterference"),
+        "candidate": current.get("candidate_current_every_page_parity"),
+    }
+    reasons: tuple[str, ...] = ()
+    pairs = {}
+    for name, observation in observations.items():
+        result = _object(observation)
+        reasons += _component(result, label + " " + name, ("pages", "input_sha256", "reference_sha256"))
+        pages = result.get("pages")
+        if isinstance(pages, list) and pages:
+            pairs[name] = _pdf_page_pair(result, len(expected))
+    if len(pairs) != len(observations) or set(references) != set(labels):
+        return reasons + missing
+
+    # Both candidate checks use the Original candidate. Instrumentation checks
+    # compare instrumented to uninstrumented; reproductions compare old to fresh.
+    candidate, original_reference = _pdf_page_pair(_object(original_parity), len(expected))
+    old_instrumented, old_plain = pairs["original instrumentation"]
+    new_instrumented, new_plain = pairs["current instrumentation"]
+    if (
+        original_reference != old_plain
+        or pairs["candidate"] != (candidate, new_plain)
+        or pairs["uninstrumented"] != (old_plain, new_plain)
+        or pairs["instrumented"] != (old_instrumented, new_instrumented)
+    ):
+        raise ValueError("whole PDF reproduction changed the reference roles or ordered rasters")
+    for name, identity in (("uninstrumented", new_plain), ("instrumented", new_instrumented)):
+        record = _object(references[name])
+        rasters = record.get("rasters")
+        if not isinstance(rasters, list) or not rasters or not record.get("pdf"):
+            return reasons + missing
+        if len(rasters) != len(expected):
+            raise ValueError("whole PDF reproduction changed the fresh reference page count")
+        bindings = [_object(record["pdf"]), *(_object(item) for item in rasters)]
+        rows = ordered_source_inputs(bindings)
+        if not rows or tuple(digest for _, digest in rows) != identity:
+            raise ValueError("whole PDF reproduction changed the fresh PDF or ordered raster bindings")
+    return reasons
+
+
 def _pdf(row: dict[str, Any]) -> tuple[tuple[str, ...], ...]:
     predicates = _object(row.get("source_predicates"))
     semantics = _component(predicates, "PDF complete Source semantic predicates", ("source_plan", "witness", "assets"))
@@ -471,9 +632,7 @@ def _pdf(row: dict[str, Any]) -> tuple[tuple[str, ...], ...]:
     )
     if "current_reproduction" in row:
         current = _object(row["current_reproduction"])
-        reference += _component(
-            current.get("every_page_reproduction"), "PDF independent current reference reproduction", ("pages",)
-        )
+        reference += _pdf_reproductions(current, row.get("every_page_parity"))
     return semantics, (*semantics, *parity), (*semantics, *parity, *reference)
 
 

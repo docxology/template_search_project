@@ -330,6 +330,7 @@ to cover the Source-pinned Pandoc image in full. The 512 MiB backing-file and
 | `native_format_scientific_pdf_observer.py` | Admitted scientific PDF occurrences and real portable source witness replay. |
 | `native_format_scope_replay.py` | Bind one complete configured suite and one fresh Current scope per original. |
 | `native_format_semantic_ast.py` | Bounded source-only Pandoc occurrence and scientific structure compilation. |
+| `native_format_semantic_equations.py` | Prove the default numbered-display transformation of a complete HTML edition. |
 | `native_format_semantic_original.py` | Retained pre-transform source semantics and independent survival obligations. |
 | `native_format_semantic_source.py` | Actual bounded source parsing for independent HTML semantic obligations. |
 | `native_format_tex_reference.py` | Bounded actual XeTeX references with explicit backend and dependency custody. |
@@ -340,8 +341,12 @@ to cover the Source-pinned Pandoc image in full. The 512 MiB backing-file and
 | `native_hosted_original_producer.py` | Deterministic bounded transport of genuinely supervised native originals. |
 | `native_hosted_reader.py` | Cold installed Source reader with actual authenticated original custody. |
 | `native_hosted_transport_archive.py` | Closed Source-native archive bounds and confined member decoding. |
+| `native_html_crossref.py` | Bind each live parser comparison to its own authenticated original filter invocation. |
 | `native_html_hydration_ordinals.py` | Own HTML hydration ordinals in genuine body and original-source parsers. |
 | `native_html_mermaid_ordinals.py` | Carry exact ordinal markers through a verified Web Mermaid substitution. |
+| `native_html_metadata_ownership.py` | Assign projected metadata to the exact config, command and typed Crossref defaults. |
+| `native_html_registry.py` | Compare labeled and decorative image occurrences with the held figure registry and native page. |
+| `native_html_section_links.py` | Resolve split HTML fragments from typed source anchors and check the held edition. |
 | `native_hydration_reconstruction.py` | Actual Source/SDK-bound hydration and combined-byte reconstruction. |
 | `native_installed_custody_capture.py` | Observe the real cold installed SDK against its separately admitted wheel. |
 | `native_installed_invocation.py` | Cold installed SDK capture/controller invocation under the original clock. |
@@ -447,6 +452,7 @@ to cover the Source-pinned Pandoc image in full. The 512 MiB backing-file and
 | `native_pdf_literal_roles.py` | Exact Source Code/Link roles in existing complete PDF native observations. |
 | `native_pdf_stream_bounds.py` | Bounded indexed-PDF admission before unbounded native stream parsing. |
 | `native_pdf_stream_decode.py` | Finite supported PDF stream decoders used before native page parsing. |
+| `native_pdf_reference_figures.py` | Freeze Source-selected PNGs and verify both reference compilers consumed their exact bytes. |
 | `native_pdf_whole_cohort.py` | Complete native PDF cohort observation and genuine current reproduction. |
 | `native_pdf_whole_control_effect.py` | Actual native effects of complete Source-selected whole-PDF controls. |
 | `native_pdf_whole_control_replay.py` | Independent whole-PDF control replay under genuine original Source custody. |
@@ -524,6 +530,7 @@ to cover the Source-pinned Pandoc image in full. The 512 MiB backing-file and
 | `native_stage_child_worker.py` | One fixed child that independently admits Source before an existing stage. |
 | `native_stage_crossref_archive_replay.py` | Provider archive readback through the genuine renderer→Crossref role. |
 | `native_stage_loader_replay.py` | Loader readback through the actual fixed renderer/Stage role. |
+| `native_stage_payloads.py` | Bounded lossless payload frames for one native stage child. |
 | `native_storybook_source.py` | Source-bound raster storybook checks; producer summaries are never evidence. |
 | `native_tex_section_reference.py` | Source-only standalone TeX compilation with genuine every-page references. |
 | `native_tex_section_render.py` | Actual section compiler ToolAPI under the existing genuine native stage child. |
@@ -566,6 +573,13 @@ after their executed Source audit closes; parents still verify the exact final
 cache inventory and bytes. Unit replay DATA cannot grant original native launch
 custody; post-admission tamper coverage remains a hosted native acceptance gate.
 
+Each native stage child seals a single `payload-stage.bin` beside its receipt.
+The stage reader checks the complete file binding and consumes the hook,
+implementation, Source, Code and cache records in order. Every record has
+an exact compressed range, decoded length and SHA-256 digest. Both stored
+and decoded totals include the receipt under the existing 64 MiB limit.
+Other worker roles retain their own closure format.
+
 `native_stage_child_completion.py` closes one actual fixed child after ToolAPI
 return under a fresh synchronous Source boundary. Private DATA validators keep
 every original Code/SDK/PID/request/process predicate. Complete Source/Git/SDK
@@ -592,6 +606,15 @@ live tools or callbacks. The fast filesystem regression retains newly authored
 files and rejects same-size overwrites with restored mtime, Source ABA and
 symlink substitution. Local profiling is not native-format acceptance.
 
+
+Loader callbacks read each original descriptor in full and retain each distinct
+body chunk under its SHA-256 in `output/readiness/native-loader-bodies/`.
+A shared path must match the actual bytes just read. Each cell independently
+carries its ordered bindings, full byte accounting and original process
+observations. The fixed stage worker uses a separate, fresh private bytecode
+prefix for each child under `output/readiness/native-stage-bytecode/`. Its
+authenticated closure retains the executed cache bytes. Incidental Python
+cache files stay outside the stage packet tree.
 
 Native hosted transport accepts one declared matrix scope or the complete ordered
 public roster; each receipt must match that exact completed selection. Original

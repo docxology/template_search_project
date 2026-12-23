@@ -37,6 +37,9 @@ TEXT_POLICY: dict[str, Any] = {
 }
 
 
+_CROSSREF_SECTION_REFERENCE_RE = re.compile(r"\(@[A-Za-z][A-Za-z0-9:_-]*\)")
+
+
 def text_tokens(text: str) -> tuple[str, ...]:
     """Keep every sign, punctuation mark, number and unit; never case-fold."""
     normalized = unicodedata.normalize("NFC", text)
@@ -102,7 +105,8 @@ def content_contract_from_bytes(artifact_id: str, sources: tuple[tuple[str, byte
                 blocks.append(ContentBlock(f"{path}:{start}", "body", start, text_tokens(" ".join(paragraph))))
                 paragraph.clear()
 
-        for line_number, raw in enumerate(text.splitlines(), 1):
+        lines = text.splitlines()
+        for line_number, raw in enumerate(lines, 1):
             line = raw.strip()
             if line_number == 1 and line == "---":
                 frontmatter = True
@@ -122,9 +126,27 @@ def content_contract_from_bytes(artifact_id: str, sources: tuple[tuple[str, byte
             if not line:
                 flush()
                 continue
+            # Pandoc consumes an empty bibliography Div as a unit. The
+            # opener already records a projection blocker. Never require
+            # its exact paired delimiter as printed punctuation.
+            if (
+                raw == ":::"
+                and line_number >= 2
+                and lines[line_number - 2] == "::: {#refs}"
+                and (line_number == 2 or not lines[line_number - 3].strip())
+                and (line_number == len(lines) or not lines[line_number].strip())
+            ):
+                continue
             heading = re.match(r"^#{1,6}\s+(.+?)(?:\s+#+)?$", line)
             listing = re.match(r"^(?:[-+*]|[0-9]+[.)])\s+(.+)$", line)
             projected = heading.group(1) if heading else listing.group(1) if listing else line
+            # A crossref section reference projects as a rendered label
+            # ("(@sec:x)" becomes "(sec. N)"), never as its literal bytes.
+            # The rendered label is an actual boundary: the prose on either
+            # side is a separate contiguous obligation, mirroring the
+            # semantic plan's Cite flush.
+            segments = _CROSSREF_SECTION_REFERENCE_RE.split(projected)
+            projected = " ".join(segments)
             # These constructs require an actual syntax-aware scientific projection.
             if raw.startswith(("    ", "\t")) or re.search(r"[\\$`*_[\]{}<>|~]|(?:^|\s)@", projected):
                 flush()
@@ -134,7 +156,19 @@ def content_contract_from_bytes(artifact_id: str, sources: tuple[tuple[str, byte
                 flush()
                 blockers.append(f"{path}:{line_number}: structural projection unsupported")
                 continue
-            if heading or listing:
+            if len(segments) > 1:
+                flush()
+                emitted = 0
+                for segment in segments:
+                    tokens = text_tokens(segment)
+                    if not tokens:
+                        continue
+                    emitted += 1
+                    identity = f"{path}:{line_number}" if emitted == 1 else f"{path}:{line_number}#{emitted}"
+                    blocks.append(ContentBlock(identity, "heading" if heading else "body", line_number, tokens))
+                    if len(blocks) > MAX_BLOCKS:
+                        raise ValueError("native content exceeds its block budget")
+            elif heading or listing:
                 flush()
                 blocks.append(
                     ContentBlock(
@@ -211,6 +245,24 @@ class SemanticContentContract(NativeContentContract):
     source_occurrences: tuple[dict[str, Any], ...] = ()
     original_ast_sha256: str = ""
     original_source_occurrences: tuple[dict[str, Any], ...] = ()
+    registered_images: tuple[dict[str, str], ...] = ()
+    # In-memory positions only. The retained contract already binds each raw
+    # blocker and typed AST occurrence, and replay recomputes these positions.
+    metadata_placements: tuple[tuple[int, str, str], ...] = ()
+    section_links: tuple[tuple[str, str], ...] = ()
+    section_edition_sha256: str = ""
+    section_destinations: tuple[tuple[str, str, str | None], ...] = ()
+    link_labels: tuple[tuple[str, str | None], ...] = ()
+
+    def browser_images(self) -> tuple[tuple[str, str, str], ...]:
+        """Project expected deployment paths while preserving all authored targets."""
+        from infrastructure.rendering._web_postprocess import deployed_figure_path
+
+        targets = {row["source_id"]: row["native_target"] for row in self.registered_images}
+        return tuple(
+            (identity, targets.get(identity, deployed_figure_path(target)), alt)
+            for identity, target, alt in self.image_sources
+        )
 
     def to_dict(self) -> dict[str, Any]:
         result = super().to_dict()
@@ -229,11 +281,23 @@ class SemanticContentContract(NativeContentContract):
                 "original_source_occurrences": list(self.original_source_occurrences),
             }
         )
+        if self.registered_images:
+            result["registered_images"] = list(self.registered_images)
+        if self.section_destinations:
+            result["section_destinations"] = [list(item) for item in self.section_destinations]
+        if self.section_links:
+            result["section_links"] = [list(item) for item in self.section_links]
+            result["section_edition_sha256"] = self.section_edition_sha256
+            result["link_labels"] = [list(item) for item in self.link_labels]
         return result
 
 
 def semantic_content_contract_from_ast(
-    artifact_id: str, sources: tuple[tuple[str, bytes], ...], ast_bytes: bytes
+    artifact_id: str,
+    sources: tuple[tuple[str, bytes], ...],
+    ast_bytes: bytes,
+    *,
+    html_registry: ArtifactSnapshot | None = None,
 ) -> SemanticContentContract:
     """Project actual admitted Pandoc JSON without deleting unknown constructs.
 
@@ -242,7 +306,7 @@ def semantic_content_contract_from_ast(
     """
     from infrastructure.reporting.native_format_semantic_ast import compile_semantic_ast
 
-    result = compile_semantic_ast(sources, ast_bytes)
+    result = compile_semantic_ast(sources, ast_bytes, html_registry=html_registry)
     return SemanticContentContract(
         artifact_id=artifact_id,
         sources=tuple((name, hashlib.sha256(data).hexdigest()) for name, data in sources),
@@ -251,7 +315,10 @@ def semantic_content_contract_from_ast(
         ast_sha256=hashlib.sha256(ast_bytes).hexdigest(),
         mathematical_sources=tuple(result["maths"]),
         image_sources=tuple(result["images"]),
+        registered_images=tuple(result["registered_images"]),
+        metadata_placements=tuple(result["metadata_placements"]),
         link_sources=tuple(result["links"]),
+        link_labels=tuple(result["link_labels"]),
         citation_sources=tuple(result["citations"]),
         table_sources=tuple(result["tables"]),
         footnote_sources=tuple(result["footnotes"]),

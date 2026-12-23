@@ -9,14 +9,27 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from infrastructure.reporting.native_format_semantic_equations import (
+    CrossrefContext,
+    owns_numbered_displays,
+    prove_numbered_displays,
+)
+from infrastructure.reporting.release_readiness_snapshot import ArtifactSnapshot
+
 from infrastructure.reporting.native_format_content_contracts import (
     SemanticContentContract,
     semantic_content_contract_from_ast,
     text_tokens,
 )
+from infrastructure.rendering._pandoc_filters import (
+    CROSS_REFERENCE_KEY_PREFIXES,
+    FORMALISM_LABEL_PREFIXES,
+    PANDOC_CROSSREF_PREFIXES,
+)
 
 _ORIGINAL_SCHEMA = "template-html-original-source-observation-v1"
 _WEB_ORIGINAL_SCHEMA = "template-html-original-source-observation-web-v2"
+_ANCHORED_CROSSREF_PREFIXES = tuple(f"{prefix}:" for prefix in (*PANDOC_CROSSREF_PREFIXES, *FORMALISM_LABEL_PREFIXES))
 
 
 def original_source_bytes(sources: tuple[tuple[str, bytes], ...]) -> bytes:
@@ -37,6 +50,8 @@ def inspect_original_source(
     projected: SemanticContentContract,
     *,
     web_comparison_ast: bytes | None = None,
+    crossref: CrossrefContext | None = None,
+    html_registry: ArtifactSnapshot | None = None,
 ) -> dict[str, Any]:
     """Keep all original occurrences; check recognized semantic survival.
 
@@ -45,8 +60,19 @@ def inspect_original_source(
     ledger and citation records are retained and independently reconstructed.
     Raw and unknown source nodes always retain their unsupported obligations.
     """
-    original = semantic_content_contract_from_ast(artifact_id, sources, original_ast)
+    original = semantic_content_contract_from_ast(artifact_id, sources, original_ast, html_registry=html_registry)
     document = copy.deepcopy(json.loads(original_ast if web_comparison_ast is None else web_comparison_ast))
+
+    findings: list[dict[str, Any]] = []
+    equations: dict[str, str] = {}
+    if crossref is not None and web_comparison_ast is None and owns_numbered_displays(artifact_id, sources):
+        if artifact_id != projected.artifact_id:
+            raise ValueError("numbered display belongs to a different semantic artifact")
+        proof = prove_numbered_displays(document, sources, projected, crossref)
+        if proof is None:
+            findings.append({"code": "html.original.equation"})
+        else:
+            equations = proof
 
     def separate_citation_display(value: Any) -> None:
         if isinstance(value, dict):
@@ -59,8 +85,9 @@ def inspect_original_source(
                 separate_citation_display(child)
 
     separate_citation_display(document)
-    comparison = semantic_content_contract_from_ast(artifact_id, sources, json.dumps(document).encode())
-    findings = []
+    comparison = semantic_content_contract_from_ast(
+        artifact_id, sources, json.dumps(document).encode(), html_registry=html_registry
+    )
     projected_blocks = [
         *[list(block.tokens) for block in projected.blocks],
         *[block["tokens"] for note in projected.footnote_sources for block in note["blocks"]],
@@ -87,37 +114,84 @@ def inspect_original_source(
     projected_math = [tex for _, tex in projected.mathematical_sources]
     cursor = 0
     for source_id, tex in original.mathematical_sources:
+        tex = equations.get(source_id, tex)
         position = next((i for i in range(cursor, len(projected_math)) if projected_math[i] == tex), None)
         if position is None:
             findings.append({"code": "html.original.math", "source_id": source_id})
         else:
             cursor = position + 1
     projected_images = [target for _, target, _ in projected.image_sources]
+    original_records = {row["source_id"]: row for row in original.registered_images}
+    projected_records = {row["source_id"]: row for row in projected.registered_images}
     cursor = 0
     for source_id, target, _ in original.image_sources:
-        # These three explicit source-path rewrites preserve the complete tail;
-        # matching by basename or arbitrary path equivalence is never admitted.
-        mapped = (
-            target.replace("../../output/figures/", "../figures/")
-            .replace("../output/figures/", "../figures/")
-            .replace("output/figures/", "../figures/")
-        )
-        position = next((i for i in range(cursor, len(projected_images)) if projected_images[i] == mapped), None)
+        # Both contracts compile the same consumed sources; the HTML deployment
+        # rebase (`../output/figures/...` -> `../figures/...`) happens after
+        # Pandoc, in the writer, and is not part of the source projection
+        # compared here.
+        position = next((i for i in range(cursor, len(projected_images)) if projected_images[i] == target), None)
         if position is None:
             findings.append({"code": "html.original.figure", "source_id": source_id})
         else:
+            actual = projected_records.get(projected.image_sources[position][0])
+            expected = original_records.get(source_id)
+            if (actual is None) != (expected is None) or (
+                actual is not None and expected is not None and actual != {**expected, "source_id": actual["source_id"]}
+            ):
+                findings.append({"code": "html.original.figure-registry", "source_id": source_id})
             cursor = position + 1
-    projected_citations = [keys for _, keys in projected.citation_sources]
+    projected_citations = [
+        tuple(key for key in keys if not key.startswith(CROSS_REFERENCE_KEY_PREFIXES))
+        for _, keys in projected.citation_sources
+    ]
+    projected_citations = [keys for keys in projected_citations if keys]
+    projected_links = [target for _, target in projected.link_sources]
     citation_cursor = 0
+    reference_cursor = 0
     text_cursor = 0
     for source_id, keys in original.citation_sources:
+        references = [key for key in keys if key.startswith(CROSS_REFERENCE_KEY_PREFIXES)]
+        bibliographic = tuple(key for key in keys if not key.startswith(CROSS_REFERENCE_KEY_PREFIXES))
+        # The shipped filters resolve anchored cross-references to Link targets;
+        # an undefined reference renders as literal Strong text and no link, so
+        # the anchor is the independent resolution witness.
+        anchored = [key for key in references if key.startswith(_ANCHORED_CROSSREF_PREFIXES)]
+        resolved: list[int | None] = []
+        for key in anchored:
+            anchor = "#" + key
+            position = next(
+                (i for i in range(reference_cursor, len(projected_links)) if projected_links[i] == anchor), None
+            )
+            resolved.append(position)
+            if position is not None:
+                reference_cursor = position + 1
+        for index, key in enumerate(anchored):
+            if resolved[index] is not None or any(anchored[i] == key and resolved[i] is not None for i in range(index)):
+                continue
+            # pandoc-crossref renders a run of three or more references as a
+            # numbered range and links only its endpoints, so a middle
+            # reference stays resolved without carrying its own anchor. An
+            # undefined reference has no anchor and renders as the explicit
+            # ``¿key?`` marker, which keeps that case failing closed.
+            bracketed = any(item is not None for item in resolved[:index]) and any(
+                item is not None for item in resolved[index + 1 :]
+            )
+            marker = list(text_tokens("¿" + key + "?"))
+            undefined = any(
+                projected_tokens[i : i + len(marker)] == marker for i in range(len(projected_tokens) - len(marker) + 1)
+            )
+            if not bracketed or undefined:
+                findings.append({"code": "html.original.reference", "source_id": source_id, "key": key})
+        if not bibliographic:
+            continue
         position = next(
-            (i for i in range(citation_cursor, len(projected_citations)) if projected_citations[i] == keys), None
+            (i for i in range(citation_cursor, len(projected_citations)) if projected_citations[i] == bibliographic),
+            None,
         )
         if position is not None:
             citation_cursor = position + 1
             continue
-        visible = list(text_tokens("[" + "; ".join(keys) + "]"))
+        visible = list(text_tokens("[" + "; ".join(bibliographic) + "]"))
         position = next(
             (
                 i
@@ -135,7 +209,6 @@ def inspect_original_source(
     if len(original.footnote_sources) != len(projected.footnote_sources):
         findings.append({"code": "html.original.footnote"})
     link_cursor = 0
-    projected_links = [target for _, target in projected.link_sources]
     for source_id, target in original.link_sources:
         position = next((i for i in range(link_cursor, len(projected_links)) if projected_links[i] == target), None)
         if position is None:
@@ -186,6 +259,8 @@ def observe_original_source(
     deadline: float,
     run_id: str,
     web_comparison_ast: bytes | None = None,
+    crossref: CrossrefContext | None = None,
+    html_registry: ArtifactSnapshot | None = None,
 ) -> tuple[SemanticContentContract, dict[str, Any]]:
     """Obtain an actual unfiltered pre-transform AST under the original deadline."""
     from infrastructure.core.files.secure_write import atomic_write_bytes_confined
@@ -212,6 +287,8 @@ def observe_original_source(
         ast,
         projected,
         web_comparison_ast=web_comparison_ast,
+        crossref=crossref,
+        html_registry=html_registry,
     )
     bound = _bind_original(projected, ast, survival)
     if not reader.unchanged():
@@ -244,6 +321,8 @@ def replay_original_source(
     env: dict[str, str],
     deadline: float,
     web_comparison_ast: bytes | None = None,
+    crossref: CrossrefContext | None = None,
+    html_registry: ArtifactSnapshot | None = None,
 ) -> SemanticContentContract:
     """Independently reparse original sources and all unsupported occurrences."""
     from infrastructure.reporting.native_format_current_pandoc import current_pandoc_reader
@@ -275,6 +354,8 @@ def replay_original_source(
         ast.content,
         projected,
         web_comparison_ast=web_comparison_ast,
+        crossref=crossref,
+        html_registry=html_registry,
     )
     _validate_survival_candidate_witness(raw.get("survival"), survival)
     with current_pandoc_reader(root, reader, env=env, deadline=deadline, purpose="html-original-ast") as current:
@@ -286,6 +367,8 @@ def replay_original_source(
             process["stdout"].encode(),
             projected,
             web_comparison_ast=web_comparison_ast,
+            crossref=crossref,
+            html_registry=html_registry,
         )
         expected = copy.deepcopy(survival)
         actual = copy.deepcopy(independent)

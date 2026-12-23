@@ -21,6 +21,7 @@ if TYPE_CHECKING:
         AdmittedHTMLSource,
     )
 
+from infrastructure.reporting.native_html_registry import matches_image_context, registry_census
 from infrastructure.core.files.secure_write import (
     atomic_write_bytes_confined,
     read_bytes_confined,
@@ -51,7 +52,7 @@ from infrastructure.reporting.native_format_html_local_paint import (
     inspect_local_paint,
 )
 
-BROWSER_SCHEMA = "template-native-browser-observation-v3"
+BROWSER_SCHEMA = "template-native-browser-observation-v4"
 BROWSER_POLICY: dict[str, Any] = {
     "schema_version": BROWSER_SCHEMA,
     "widths_px": [390, 1280],
@@ -99,7 +100,17 @@ addEventListener('load', async () => {
     const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
     c.getContext('2d').drawImage(i,0,0);decoded=c.toDataURL('image/png');}catch(e){}
    const ancestors=[];for(let a=i;a;a=a.parentElement)ancestors.push(a);
+   const f=i.closest('figure'),details=i.getAttribute('aria-details');
+   const matches=details?document.querySelectorAll('#'+CSS.escape(details)):[];
+   const detail=matches.length===1&&matches[0].matches('details.figure-long-description')?matches[0]:null;
    return {src:i.getAttribute('src'),alt:i.getAttribute('alt'),alt_present:i.hasAttribute('alt'),
+    figure_id:f?f.id:null,image_id:i.id,
+    resolved_src:i.currentSrc||i.src,aria_details:details,details_label:detail?detail.getAttribute('data-figure-label'):null,
+    accessible_override:ancestors.some(e=>e.hasAttribute('inert')||e.hasAttribute('hidden')||
+     e.getAttribute('aria-hidden')?.toLowerCase()==='true')||i.tabIndex>=0||i.isContentEditable||
+     [i,f].some(e=>e&&e.getAttributeNames().some(a=>
+      (a.startsWith('aria-')&&!(e===i&&a==='aria-details'))||
+      ['role','tabindex','usemap','contenteditable','longdesc','title'].includes(a))),
     complete:i.complete,width:i.naturalWidth,height:i.naturalHeight,
     decoded_png:decoded,box:[b.x,b.y,b.width,b.height],
     background_layers:ancestors.map(a=>{const z=getComputedStyle(a);return {
@@ -116,6 +127,28 @@ addEventListener('load', async () => {
   source_math:window.MathJax?.startup?.document ? [...window.MathJax.startup.document.math].map(m=>m.math) : [],
   math_errors:document.querySelectorAll('mjx-merror,.MathJax_Error').length,
   citations:[...document.querySelectorAll('.citation[data-cites]')].map(c=>c.getAttribute('data-cites').split(/\s+/)),
+  fragment_destinations:[...document.querySelectorAll('body [id]')].slice(0,32769).map(e=>{
+   const visible=n=>n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&
+    !n.closest('[inert],[hidden],[aria-hidden="true" i]');
+   const highlighted=e.matches('div.sourceCode')&&e.childElementCount===1&&
+    e.firstElementChild.matches('pre.sourceCode')&&e.textContent.trim()===e.firstElementChild.textContent.trim();
+   const pre=highlighted?e.firstElementChild:e;
+   let content=null;
+   if(pre.matches('pre')&&pre.childElementCount===1&&pre.firstElementChild.matches('code')&&
+      (!highlighted||pre.firstElementChild.matches('code.sourceCode'))&&visible(pre)&&visible(pre.firstElementChild))
+    content=pre.firstElementChild.textContent;
+   if(e.matches('h1,h2,h3,h4,h5,h6')){
+    content=e.innerText;
+    const number=e.firstElementChild;
+    if(number?.matches('span.header-section-number')&&number.textContent===e.dataset.number&&
+       content.startsWith(number.textContent))content=content.slice(number.textContent.length);
+   }
+   return {...elementState(e),id:e.id,tag:e.localName,content,highlighted,
+    available:document.getElementById(e.id)===e&&visible(e)};}),
+  link_placements:[...document.querySelectorAll('a[href]')].map(a=>({
+   ...elementState(a),href:a.getAttribute('href'),text:a.textContent,text_indices:textIndices(a),
+   interactive:!a.closest('[inert],[aria-hidden="true"],[aria-disabled="true"]')&&
+    a.tabIndex>=0&&getComputedStyle(a).pointerEvents!=='none'})),
   links:[...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href'))};
  const out=document.createElement('pre');out.id='native-browser-observation';
  out.hidden=true;out.textContent=JSON.stringify(data);document.body.append(out);
@@ -140,7 +173,11 @@ def inspect_browser_dom(
     for i, row in enumerate(rows):
         if not isinstance(row, dict) or not isinstance(row.get("text"), str):
             raise ValueError("invalid browser text observation")
-        if row.get("footnote_id"):
+        # .math text nodes are intentionally not character-censused; their
+        # textual obligation is the separately captured math source/leaf census.
+        # Keeping their rendered glyphs in the literal stream would let a source
+        # period match a math decimal point instead of its own prose token.
+        if row.get("footnote_id") or row.get("math_owner"):
             continue
         current = text_tokens(row["text"])
         tokens.extend(current)
@@ -188,16 +225,24 @@ def inspect_browser_dom(
             findings.append({"code": "html.citation.source"})
         if dom.get("math_errors"):
             findings.append({"code": "html.math.error"})
-        for identity, target in contract.link_sources:
-            if target not in dom.get("links", []):
-                findings.append({"code": "html.link.source", "source_id": identity})
+        from infrastructure.reporting.native_html_section_links import (
+            inspect_destinations,
+            inspect_section_links,
+            link_placements,
+        )
+
+        findings.extend(inspect_section_links(contract, dom.get("links", [])))
+        findings.extend(link_placements(contract, dom, required))
+        findings.extend(inspect_destinations(contract, dom))
         used_images: set[int] = set()
-        for identity, target, alt in contract.image_sources:
+        findings.extend(registry_census(contract.registered_images, dom["images"]))
+        registered = {item["source_id"]: item for item in contract.registered_images}
+        for identity, deployed, alt in contract.browser_images():
             selected = next(
                 (
                     index
                     for index, image in enumerate(dom["images"])
-                    if index not in used_images and image["src"] == target
+                    if index not in used_images and image["src"] == deployed
                 ),
                 None,
             )
@@ -208,7 +253,11 @@ def inspect_browser_dom(
             image = dom["images"][selected]
             if type(image.get("alt_present")) is not bool:
                 raise ValueError("actual native browser omitted image alt presence")
-            if alt and (not image["alt_present"] or image.get("alt") != alt):
+            if identity in registered and not matches_image_context(registered[identity], image):
+                findings.append(
+                    {"code": "html.figure.registry-context", "source_id": identity, "image_index": selected}
+                )
+            if (alt or identity in registered) and (not image["alt_present"] or image.get("alt") != alt):
                 findings.append(
                     {
                         "code": "html.figure.alt",
@@ -216,6 +265,8 @@ def inspect_browser_dom(
                         "image_index": selected,
                     }
                 )
+    if metadata_source is not None and metadata_source.get("artifact_id") != contract.artifact_id:
+        raise ValueError("HTML browser metadata belongs to another page")
     metadata = inspect_html_metadata(dom, metadata_source) if metadata_source is not None else None
     if metadata is not None:
         findings.extend(metadata["findings"])
@@ -543,6 +594,10 @@ def audit_browser_html(
         raise ValueError("admitted browser inputs changed during execution")
     if admitted_source is not None:
         admitted_source.close(root, reader, deadline=deadline)
+    findings = [finding for viewport in viewports for finding in viewport["findings"]]
+    blockers = sorted(
+        set([*contract.blockers, *asset_contract["blockers"], *(b for v in viewports for b in v["blockers"])])
+    )
     observation = {
         "schema_version": BROWSER_SCHEMA,
         "input": {"path": input_snapshot.relative, "sha256": input_snapshot.sha256},
@@ -561,20 +616,9 @@ def audit_browser_html(
         **({"consumed_cdn": cdn_bindings} if cdn_bindings else {}),
         "tools": tools,
         "viewports": viewports,
-        "blockers": sorted(
-            set(
-                [
-                    *contract.blockers,
-                    *asset_contract["blockers"],
-                    *(b for v in viewports for b in v["blockers"]),
-                ]
-            )
-        ),
-        "status": "fail"
-        if any(v["findings"] for v in viewports)
-        else "blocked"
-        if any(v["blockers"] for v in viewports) or asset_contract["blockers"]
-        else "pass",
+        "findings": findings,
+        "blockers": blockers,
+        "status": "fail" if findings else "blocked" if blockers else "pass",
     }
 
     remaining_seconds(deadline)
@@ -657,6 +701,10 @@ def require_browser_control_result(name: str, observation: dict[str, Any]) -> in
     viewports = observation.get("viewports")
     if not isinstance(viewports, list) or [item["dom"]["width"] for item in viewports] != BROWSER_POLICY["widths_px"]:
         raise ValueError("browser control omitted actual required viewports")
+    if observation.get("findings") != [finding for v in viewports for finding in v["findings"]]:
+        raise ValueError("browser control aggregate differs from original viewport findings")
+    if observation.get("blockers") != [] or observation.get("status") != ("pass" if name == "baseline" else "fail"):
+        raise ValueError("browser control aggregate has unexpected blockers or status")
     for viewport in viewports:
         codes = {item["code"] for item in viewport["findings"]}
         if viewport["blockers"] or codes != expected[name] or viewport["status"] != ("fail" if codes else "pass"):

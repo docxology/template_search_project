@@ -27,6 +27,18 @@ MAX_TEXT_BLOCKS = 20_000
 MAX_TOKENS = 250_000
 
 
+def is_pandoc_text_leaf(node: dict[str, Any]) -> bool:
+    """Recognize only complete scalar text constructors for structural walks.
+
+    Charge the node itself and retain its original bytes, path and text. The
+    exact fields prove there is no descendant to inspect. Unknown fields or
+    non-string content still require the complete recursive walk.
+    """
+    if len(node) == 1:
+        return node.get("t") in ("Space", "SoftBreak", "LineBreak")
+    return len(node) == 2 and node.get("t") == "Str" and isinstance(node.get("c"), str)
+
+
 def exact_figure_caption_alias(node: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str | int]] | None:
     """Recognize the actual modern Figure's one equal visible/alt AST pair.
 
@@ -394,7 +406,7 @@ def compile_pdf_semantic_plan(
             for index, child in enumerate(value):
                 census(child, f"{path}/{index}", context)
 
-    def table(node: dict[str, Any], path: str, *, note: bool) -> None:
+    def table(node: dict[str, Any], path: str, context: str, *, note: bool) -> None:
         value = node["c"]
         if not isinstance(value, list) or len(value) != 6:
             raise ValueError("PDF semantic table requires six-field Pandoc schema")
@@ -434,8 +446,9 @@ def compile_pdf_semantic_plan(
                         raise ValueError("PDF semantic table spans are invalid")
                     before = len(notes if note else text)
                     before_occurrences = len(occurrences)
+                    child_context = context if context == "bookend" else f"table:{path}:{row_index}:{column}"
                     for index, child in enumerate(cell[4]):
-                        block(child, f"{cell_path}/4/{index}", f"table:{path}:{row_index}:{column}", note=note)
+                        block(child, f"{cell_path}/4/{index}", child_context, note=note)
                     blocks = (notes if note else text)[before:]
                     cells.append(
                         {
@@ -452,7 +465,7 @@ def compile_pdf_semantic_plan(
                     raise ValueError("PDF semantic table cells exceed declared columns")
                 rows.append({"row": row_index, "group": group, "cells": cells})
                 row_index += 1
-        tables.append({"identity": path, "columns": len(columns), "rows": rows})
+        tables.append({"identity": path, "context": context, "columns": len(columns), "rows": rows})
 
     def block(node: Any, path: str, context: str = "body", *, note: bool = False) -> None:
         tick()
@@ -536,7 +549,7 @@ def compile_pdf_semantic_plan(
                 figure_captions.pop()
         elif tag == "Table":
             occurrence(node, path, context)
-            table(node, path, note=note)
+            table(node, path, context, note=note)
         elif tag == "RawBlock":
             occurrence(node, path, context)
             if path in raw_citation_labels:

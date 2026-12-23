@@ -9,7 +9,9 @@ Project-local agent-facing documentation. This is the operational rulebook for A
 | File | Purpose |
 |---|---|
 | [`README.md`](README.md) | Quick navigation by audience |
+| [`api/README.md`](api/README.md) | Public Python imports, local CLI contracts, and artifact ownership |
 | [`AGENTS.md`](AGENTS.md) | This index |
+| [`deep_search_snapshot.md`](deep_search_snapshot.md) | Historical tables for the authored supplement |
 | [`agent_instructions.md`](agent_instructions.md) | Behavioural constraints for AI agents (read-first priority) — 7 rules + verification checklist |
 | [`architecture.md`](architecture.md) | Two-layer compliance, module-responsibilities table, idempotency contract |
 | [`testing_philosophy.md`](testing_philosophy.md) | Zero-mock + LLM-as-callable; live counts in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md) |

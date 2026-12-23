@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime
 from email.message import Message
 from email.utils import parsedate_to_datetime
+import http.client
 import ipaddress
 import re
 import socket
@@ -38,9 +39,14 @@ SOURCE_PATH = "infrastructure/search/literature/live_transport.py"
 _RETRY_STATUSES = frozenset({429, 503})
 _MAX_RETRY_ATTEMPTS = 3
 _RETRY_BASE_DELAY_SECONDS = 2.0
-#: The polite-pool request budget may be exhausted for well over a minute, so a
-#: single short backoff is not enough; the ceiling keeps one worker finite.
-_RETRY_MAX_DELAY_SECONDS = 20.0
+#: Without explicit provider guidance, spread Crossref's two retries over
+#: more than a minute. The original monotonic request deadline still applies.
+_CROSSREF_THROTTLE_BASE_SECONDS = 25.0
+#: A chunked body can end before its terminating chunk (``IncompleteRead``) or a
+#: connection can reset mid-response. Both are transient upstream transport
+#: faults, not producer verdicts: they reuse the same bounded attempt budget and
+#: backoff as throttling so one truncated read cannot abort a shared origin.
+_INCOMPLETE_RESPONSE_ERRORS = (http.client.HTTPException, ConnectionResetError, ConnectionAbortedError)
 
 
 _ERROR_HEADER_NAMES = (
@@ -109,17 +115,21 @@ def _error_header_observations(headers: Message | None) -> dict[str, dict[str, s
     return observations
 
 
-def _retry_delay(attempt: int, retry_after: str | None) -> float:
-    """Return a bounded wait, honouring a numeric ``Retry-After`` when offered."""
-    if retry_after is not None:
-        try:
-            offered = float(retry_after.strip())
-        except (AttributeError, ValueError):
-            offered = -1.0
-        if 0.0 <= offered <= _RETRY_MAX_DELAY_SECONDS:
-            return offered
-    backoff: float = _RETRY_BASE_DELAY_SECONDS * (2**attempt)
-    return min(backoff, _RETRY_MAX_DELAY_SECONDS)
+def _retry_delay(
+    attempt: int, retry_after: dict[str, str] | None = None, *, status: int | None = None, hostname: str | None = None
+) -> float:
+    """Honor one validated provider delay or space out requests within the worker budget."""
+    if retry_after is not None and retry_after["status"] == "observed":
+        if retry_after["format"] == "http-date":
+            return max(0.0, parsedate_to_datetime(retry_after["value"]).timestamp() - time.time())
+        return float(retry_after["value"])
+    base = (
+        _CROSSREF_THROTTLE_BASE_SECONDS
+        if status == 429 and hostname == "api.crossref.org"
+        else _RETRY_BASE_DELAY_SECONDS
+    )
+    delay: float = base * (2**attempt)
+    return delay
 
 
 def validate_public_url(url: str, *, allow_loopback: bool = False) -> str:
@@ -171,10 +181,13 @@ def _http_worker(invocation: dict[str, Any], directory: Path) -> int:
     write_json(directory / "http.json", metadata)
     for attempt in range(_MAX_RETRY_ATTEMPTS):
         request = urllib.request.Request(url, headers=headers)
+        size = 0
         try:
-            with opener.open(request, timeout=invocation["timeout_seconds"]) as response:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise LiteratureBlocked("unpaid HTTP provider retry budget exhausted")
+            with opener.open(request, timeout=remaining) as response:
                 chunks: list[bytes] = []
-                size = 0
                 while True:
                     if time.monotonic() >= deadline:
                         raise TimeoutError("HTTP response read deadline exceeded")
@@ -223,22 +236,47 @@ def _http_worker(invocation: dict[str, Any], directory: Path) -> int:
                 write_json(directory / "http.json", metadata)
                 return 0
         except urllib.error.HTTPError as exc:
-            retry_after = exc.headers.get("Retry-After") if exc.headers is not None else None
+            observations = _error_header_observations(exc.headers)
+            exc.close()
             metadata["attempts"].append(
                 {
                     "attempt": attempt + 1,
                     "status_code": exc.code,
-                    "error_response_headers": _error_header_observations(exc.headers),
+                    "error_response_headers": observations,
                 }
             )
             metadata.update(status="blocked", status_code=exc.code, redirects=handler.redirects)
             write_json(directory / "http.json", metadata)
             if exc.code not in _RETRY_STATUSES or attempt + 1 >= _MAX_RETRY_ATTEMPTS:
                 raise LiteratureBlocked(f"unpaid HTTP provider returned status {exc.code}") from exc
-            delay = _retry_delay(attempt, retry_after)
+            delay = _retry_delay(
+                attempt, observations["Retry-After"], status=exc.code, hostname=urlsplit(exc.geturl()).hostname
+            )
             if time.monotonic() + delay >= deadline:
                 raise LiteratureBlocked(
                     f"unpaid HTTP provider returned status {exc.code}; retry budget exhausted"
+                ) from exc
+            time.sleep(delay)
+        except _INCOMPLETE_RESPONSE_ERRORS as exc:
+            metadata["attempts"].append(
+                {
+                    "attempt": attempt + 1,
+                    "status": "incomplete",
+                    "exception": type(exc).__name__,
+                    "diagnostic": str(exc)[:256],
+                    "bytes_read": size,
+                }
+            )
+            metadata.update(status="incomplete", status_code=None, redirects=handler.redirects)
+            write_json(directory / "http.json", metadata)
+            if attempt + 1 >= _MAX_RETRY_ATTEMPTS:
+                raise LiteratureBlocked(
+                    "unpaid HTTP provider returned an incomplete response; retry budget exhausted"
+                ) from exc
+            delay = _retry_delay(attempt)
+            if time.monotonic() + delay >= deadline:
+                raise LiteratureBlocked(
+                    "unpaid HTTP provider returned an incomplete response; retry budget exhausted"
                 ) from exc
             time.sleep(delay)
     raise LiteratureBlocked("unpaid HTTP provider retry budget exhausted")

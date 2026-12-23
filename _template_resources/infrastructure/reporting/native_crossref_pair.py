@@ -39,6 +39,11 @@ def crossref_pair_ceiling_seconds(purpose: str, output_format: str) -> float:
 
     if purpose == "source-renderer" and output_format in {"latex", PANDOC_HTML_WRITER}:
         return _COMBINED_RENDER_PAIR_CEILING_SECONDS
+    if purpose in {"semantic-pandoc", "semantic-config-metadata-pandoc"} and output_format == "json":
+        # Every semantic observation pair runs the same two-leg Pandoc
+        # machinery as the source-renderer pair; the measured two-leg cost
+        # exceeds the single-leg observation ceiling on the hosted runners.
+        return _COMBINED_RENDER_PAIR_CEILING_SECONDS
     return NATIVE_OBSERVATION_CEILING_SECONDS
 
 
@@ -386,16 +391,21 @@ def prepare_source_crossref_pair(
     *,
     env: dict[str, str],
     deadline: float | None = None,
+    phase_deadline: float | None = None,
     output_format: str,
     compiled: CompiledNativeLoader,
     purpose: str,
 ) -> Iterator[SourceCrossrefPair]:
-    """Prepare both genuine child slots before either actual parent Popen."""
+    """Defer the pair clock until archive admission within the enclosing phase."""
+    from infrastructure.reporting.native_crossref_archive import _archive_deadline
     from infrastructure.reporting.native_pdf_citation_runtime import file_observation
 
     owner = current_native_producer_operation()
     if owner is None:
         raise ValueError("paired filter preparation requires the actual Source producer")
+    # A caller-supplied absolute cutoff and the containing phase both bound
+    # preparation. Neither starts the shared two-leg observation interval.
+    phase = min(_archive_deadline(owner.deadline, phase_deadline), _archive_deadline(owner.deadline, deadline))
     create_private_native_directory(root, directory)
     preobserved_archives: list[dict[str, str] | None] = [None, None]
     if platform.system() == "Linux":
@@ -425,14 +435,13 @@ def prepare_source_crossref_pair(
                 Path(crossref["path"]),
                 reader,
                 deadline=owner.deadline,
+                phase_deadline=phase,
             )
     # Start one shared clock after static archive admission. It covers both
     # actual Pandoc/Crossref legs and the closing custody checks.
     observation_ceiling = crossref_pair_ceiling_seconds(purpose, output_format)
-    pair_deadline = min(owner.deadline, time.monotonic() + observation_ceiling)
-    if deadline is not None:
-        remaining(deadline)
-        pair_deadline = min(pair_deadline, deadline)
+    remaining(phase)
+    pair_deadline = min(phase, time.monotonic() + observation_ceiling)
     with ExitStack() as stack:
         leaf = compiled.directory / ("callbacks-" + purpose)
         create_private_native_directory(root, leaf)
