@@ -21,7 +21,7 @@ def copied_project(tmp_path):
     root = tmp_path / ROOT.name
     shutil.copytree(ROOT / "src", root / "src", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "data", root / "data")
-    shutil.copytree(ROOT / "manuscript", root / "manuscript")
+    shutil.copytree(ROOT / "docs" / "manuscript", root / "docs" / "manuscript")
     shutil.copy2(ROOT / "pyproject.toml", root / "pyproject.toml")
     return root
 

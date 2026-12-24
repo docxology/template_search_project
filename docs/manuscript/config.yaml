@@ -1,6 +1,6 @@
 # template_search_project — configuration
 # All knobs the literature pipeline reads. Parsed by
-# `projects/templates/template_search_project/src/config.py::load_project_config`,
+# `src/template_search_project/publish/config.py::load_project_config`,
 # which uses `yaml.safe_load` directly.
 
 paper:

@@ -582,7 +582,7 @@ def run_deep_search(
 
     # Generate collision-free citation keys for the aggregate.
     # We delegate to the same disambiguator used by the standard
-    # single-query pipeline (``src/pipeline.py::_disambiguate_citation_key``)
+    # single-query pipeline (``template_search_project.pipeline.pipeline::_disambiguate_citation_key``)
     # so the alphabetic→double-letter→numeric suffix rules are shared
     # source-of-truth and behave identically across both workflows.
     from template_search_project.pipeline.pipeline import _disambiguate_citation_key

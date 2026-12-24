@@ -48,13 +48,13 @@ FORBIDDEN_PLACEHOLDERS = (
 
 
 def _read_manuscript(name: str) -> str:
-    return (PROJECT_ROOT / "manuscript" / name).read_text(encoding="utf-8")
+    return (PROJECT_ROOT / "docs" / "manuscript" / name).read_text(encoding="utf-8")
 
 
 def _all_manuscript_text() -> str:
     """Concatenate every renderable markdown source for cross-ref scanning."""
     chunks: list[str] = []
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED:
             continue
         chunks.append(md.read_text(encoding="utf-8"))
@@ -92,7 +92,7 @@ def test_no_placeholder_strings_in_renderable_manuscript() -> None:
     and `07_deep_search.md` describe what is *not* written into the
     archive). Anywhere else, their presence is a regression."""
     allowed_files = {"05_pipeline_internals.md", "07_deep_search.md"}
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED or md.name in allowed_files:
             continue
         text = md.read_text(encoding="utf-8")
@@ -191,7 +191,7 @@ def test_every_inserted_figure_has_prose_crossref() -> None:
     anchor but no surrounding prose discusses it — Pandoc-crossref will
     happily emit "Figure 4." with no explanation in the rendered PDF.
     """
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED:
             continue
         text = md.read_text(encoding="utf-8")
@@ -220,7 +220,7 @@ def test_every_disk_figure_is_inserted_in_manuscript() -> None:
 
         _pytest.skip("no PNGs in output/figures/")
     inserted: set[str] = set()
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED:
             continue
         # Image regex tolerates `]` inside backtick spans (e.g.
@@ -234,7 +234,7 @@ def test_every_disk_figure_is_inserted_in_manuscript() -> None:
         f"Figures generated to output/figures/ but never inserted in any "
         f"manuscript file: {orphans}. Either reference them with "
         f"![caption](../output/figures/{{name}}) or remove them from "
-        f"src/figures.py."
+        f"src/template_search_project/publish/figures.py."
     )
 
 
@@ -244,7 +244,7 @@ def test_every_figure_caption_is_substantive() -> None:
     failure mode where a figure ships with a one-word "Figure." caption.
     """
     short_captions: list[tuple[str, str]] = []
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED:
             continue
         text = re.sub(r"`[^`\n]*`", "<CODE>", md.read_text(encoding="utf-8"))
@@ -290,7 +290,7 @@ def _project_documentation_files() -> list[Path]:
     hard-coded numerical references. Excludes SYNTAX.md (documents the
     convention by example), output/, .venv/, .pytest_cache/."""
     candidates: list[Path] = []
-    for md in sorted((PROJECT_ROOT / "manuscript").glob("*.md")):
+    for md in sorted((PROJECT_ROOT / "docs" / "manuscript").glob("*.md")):
         if md.name in NON_RENDERED:
             continue
         candidates.append(md)
@@ -298,7 +298,7 @@ def _project_documentation_files() -> list[Path]:
     candidates.append(PROJECT_ROOT / "AGENTS.md")
     candidates.append(PROJECT_ROOT / "scripts" / "README.md")
     candidates.append(PROJECT_ROOT / "scripts" / "AGENTS.md")
-    candidates.append(PROJECT_ROOT / "manuscript" / "AGENTS.md")
+    candidates.append(PROJECT_ROOT / "docs" / "manuscript" / "AGENTS.md")
     candidates.append(PROJECT_ROOT / "src" / "README.md")
     candidates.append(PROJECT_ROOT / "src" / "AGENTS.md")
     candidates.append(PROJECT_ROOT / "tests" / "README.md")

@@ -1,4 +1,4 @@
-"""Typed access to the project's ``manuscript/config.yaml``.
+"""Typed access to the project's ``docs/manuscript/config.yaml``.
 
 The literature workflow is driven by configuration. Tests construct a
 :class:`ProjectConfig` directly; runtime callers go through
@@ -12,6 +12,23 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+
+def manuscript_dir(project_root: Path | str) -> Path:
+    """Return the project's authored manuscript directory.
+
+    The maintained standalone layout stores manuscript sources under
+    ``docs/manuscript/``. Older forks may keep a top-level ``manuscript/``
+    directory; prefer the canonical docs location whenever it exists.
+    """
+    root = Path(project_root)
+    docs = root / "docs" / "manuscript"
+    return docs if docs.is_dir() else root / "manuscript"
+
+
+def manuscript_config_path(project_root: Path | str) -> Path:
+    """Return the default ``config.yaml`` path for *project_root*."""
+    return manuscript_dir(project_root) / "config.yaml"
 
 
 @dataclass

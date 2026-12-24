@@ -23,7 +23,7 @@ from infrastructure.core.logging.utils import get_logger
 from infrastructure.core.files.secure_write import atomic_write_text_confined, read_bytes_confined
 from infrastructure.reference.citation import parse_bibtex
 
-from template_search_project.publish.config import ProjectConfig
+from template_search_project.publish.config import ProjectConfig, manuscript_dir
 from template_search_project.publish.bibliography import GENERATED_SUPPLEMENT_NAME, generated_path
 from template_search_project.publish.deep_custody import admit_deep_producer
 
@@ -202,7 +202,7 @@ def compose_literature_review(
 
     # Compose the literature-review section.
     out_path = Path(output) if output else (project_root / "output" / "manuscript" / GENERATED_SUPPLEMENT_NAME)
-    if output is None and (project_root / "manuscript" / GENERATED_SUPPLEMENT_NAME).exists():
+    if output is None and (manuscript_dir(project_root) / GENERATED_SUPPLEMENT_NAME).exists():
         print("Authored manuscript uses reserved generated supplement name", file=sys.stderr)
         return 1
 

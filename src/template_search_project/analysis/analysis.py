@@ -35,6 +35,7 @@ from template_search_project.analysis.review_execution import (
     child_observation,
     run_review_child,
 )
+from template_search_project.publish.config import manuscript_config_path, manuscript_dir
 
 
 @dataclass(frozen=True)
@@ -139,13 +140,14 @@ def validate_bibliography_completeness(project_root: Path) -> StageResult:
       - passed: all keys resolved
       - failed: some keys missing (details includes "missing_keys")
     """
-    manuscript_dir = project_root / "manuscript"
-    bib_paths = sorted(manuscript_dir.glob("*.bib"))
+    manuscript_root = manuscript_dir(project_root)
+    bib_paths = sorted(manuscript_root.glob("*.bib"))
     if not bib_paths:
+        manuscript_label = manuscript_root.relative_to(project_root).as_posix()
         return StageResult(
             name="bibliography_completeness",
             status="error",
-            message="No BibTeX files found under manuscript/ (*.bib)",
+            message=f"No BibTeX files found under {manuscript_label}/ (*.bib)",
             exit_code=2,
         )
 
@@ -158,7 +160,7 @@ def validate_bibliography_completeness(project_root: Path) -> StageResult:
     # than real citations against the project bibliography.
     skip_names = {"SYNTAX.md", "AGENTS.md", "README.md"}
     cited_keys: set[str] = set()
-    for md in manuscript_dir.glob("*.md"):
+    for md in manuscript_root.glob("*.md"):
         if md.name.startswith("99_") or md.name in skip_names:
             continue
         text = md.read_text(encoding="utf-8", errors="ignore")
@@ -199,7 +201,7 @@ def validate_variables_resolved(project_root: Path) -> StageResult:
     if injected_dir.exists() and any(injected_dir.glob("*.md")):
         scan_root = injected_dir
     else:
-        scan_root = project_root / "manuscript"
+        scan_root = manuscript_dir(project_root)
 
     unresolved: list[tuple[Path, str]] = []
 
@@ -317,7 +319,7 @@ def check_determinism_artifacts(project_root: Path) -> StageResult:
         issues.append("Search cache directory not present")
 
     # 3. Config seed + temperature
-    config_path = project_root / "manuscript" / "config.yaml"
+    config_path = manuscript_config_path(project_root)
     if config_path.exists():
         import yaml as _yaml
 
@@ -329,7 +331,8 @@ def check_determinism_artifacts(project_root: Path) -> StageResult:
         findings["llm_seed"] = seed
         findings["llm_temperature"] = temp
         if seed is None:
-            issues.append("llm.seed not set in manuscript/config.yaml")
+            config_label = config_path.relative_to(project_root).as_posix()
+            issues.append(f"llm.seed not set in {config_label}")
         if temp is None or temp > 0.1:
             issues.append(f"llm.temperature={temp} is not pinned to 0 for determinism")
 

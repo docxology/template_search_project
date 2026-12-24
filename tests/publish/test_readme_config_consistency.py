@@ -29,7 +29,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 def _load_config():
     from template_search_project.publish.config import load_project_config
 
-    return load_project_config(PROJECT_ROOT / "manuscript" / "config.yaml")
+    return load_project_config(PROJECT_ROOT / "docs" / "manuscript" / "config.yaml")
 
 
 def _readme_text() -> str:

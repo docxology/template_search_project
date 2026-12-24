@@ -58,7 +58,7 @@ FIGURE_SPECS: tuple[FigureSpec, ...] = (
             "A vertical bar chart compares the raw paper contributions from each configured "
             "search backend before duplicate records are merged, with counts printed above the bars."
         ),
-        generated_by="src.figures.plot_papers_per_source",
+        generated_by="template_search_project.publish.figures.plot_papers_per_source",
     ),
     FigureSpec(
         label="fig:year_histogram",
@@ -68,7 +68,7 @@ FIGURE_SPECS: tuple[FigureSpec, ...] = (
             "A one-bin-per-year histogram shows how the deduplicated papers are distributed "
             "across their observed publication years; records without a year are omitted."
         ),
-        generated_by="src.figures.plot_year_histogram",
+        generated_by="template_search_project.publish.figures.plot_year_histogram",
     ),
     FigureSpec(
         label="fig:score_distribution",
@@ -78,7 +78,7 @@ FIGURE_SPECS: tuple[FigureSpec, ...] = (
             "Horizontal bars rank papers from highest to lowest backend-reported relevance "
             "score, while unscored local-backend records appear as zero-length bars."
         ),
-        generated_by="src.figures.plot_score_distribution",
+        generated_by="template_search_project.publish.figures.plot_score_distribution",
     ),
 )
 

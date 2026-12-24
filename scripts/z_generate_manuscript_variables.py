@@ -35,7 +35,7 @@ sys.path.insert(0, str(_project_root / "src"))
 
 from infrastructure.core.logging.utils import get_logger
 
-from template_search_project.publish.config import load_project_config
+from template_search_project.publish.config import load_project_config, manuscript_config_path
 from template_search_project.publish.deep_custody import admit_deep_producer
 from template_search_project.publish.manuscript_variables import (
     compute_variables,
@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--config",
         default=None,
-        help="Override manuscript config (default: <project-root>/manuscript/config.yaml).",
+        help="Override manuscript config (default: <project-root>/docs/manuscript/config.yaml).",
     )
     parser.add_argument(
         "--variables-output",
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         logger.warning("No search results at %s; skipping.", results_path)
         return 2
 
-    config_path = Path(args.config).resolve() if args.config else project_root / "manuscript" / "config.yaml"
+    config_path = Path(args.config).resolve() if args.config else manuscript_config_path(project_root)
     config = load_project_config(config_path)
     payload = load_search_result_payload(results_path)
 

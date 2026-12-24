@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Verify lockfile matches standalone sources
+        run: uv lock --check --offline
+      - name: Install dependencies
+        run: uv sync --extra dev --locked
+      - name: Generate offline determinism artifacts
+        run: uv run python scripts/run_search_pipeline.py --no-llm
+      - name: Run tests with coverage
+        run: uv run pytest tests --cov=src --cov-branch --cov-fail-under=90
+      - name: Run offline review gates
+        run: uv run python scripts/review --project-root "$PWD"

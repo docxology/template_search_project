@@ -36,7 +36,7 @@ finally:
 sys.path.insert(0, str(_project_root / "src"))
 
 from template_search_project.pipeline.composition import compose_literature_review
-from template_search_project.publish.config import load_project_config
+from template_search_project.publish.config import load_project_config, manuscript_config_path
 from template_search_project.pipeline.dotenv import load_dotenv
 
 load_dotenv(_project_root / ".env")
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--config",
-        default=str(_project_root / "manuscript" / "config.yaml"),
+        default=str(manuscript_config_path(_project_root)),
     )
     parser.add_argument(
         "--project-root",

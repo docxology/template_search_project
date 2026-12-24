@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Multi-keyword deep search orchestrator.
 
-Reads ``deep_search`` block from ``manuscript/config.yaml``, runs one
+Reads ``deep_search`` block from ``docs/manuscript/config.yaml``, runs one
 search per keyword (each capped at ``max_results_per_keyword``), fully
 enriches every paper, optionally generates a per-paper LLM deep
 summary, and writes a per-keyword reading report plus an aggregate
@@ -37,7 +37,7 @@ finally:
     sys.path[:] = _original_import_paths
 sys.path.insert(0, str(_project_root / "src"))
 
-from template_search_project.publish.config import load_project_config
+from template_search_project.publish.config import load_project_config, manuscript_config_path
 from template_search_project.search.deep_search_cli import run_deep_search_cli
 from template_search_project.pipeline.dotenv import load_dotenv
 
@@ -52,8 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--config",
-        default=str(_project_root / "manuscript" / "config.yaml"),
-        help="Path to manuscript/config.yaml",
+        default=str(manuscript_config_path(_project_root)),
+        help="Path to the manuscript config.yaml (defaults to docs/manuscript/config.yaml).",
     )
     parser.add_argument(
         "--project-root",
