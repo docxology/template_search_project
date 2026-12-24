@@ -1,4 +1,4 @@
-"""Tests for src/analysis.py review-stage helpers (temp dirs + subprocess CLI; no mocks)."""
+"""Tests for analysis.py review-stage helpers (temp dirs + subprocess CLI; no mocks)."""
 
 from __future__ import annotations
 

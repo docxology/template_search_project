@@ -90,6 +90,22 @@ See [`docs/quickstart.md`](docs/quickstart.md) for the full six-step walkthrough
 (smoke test, offline run, figures/manuscript variables, full pipeline, live
 search, and LLM synthesis).
 
+## Standalone Environment Setup
+
+From a clean checkout of this repository (no sibling monorepo required):
+
+```bash
+uv lock --check --offline
+uv sync --extra dev
+uv run python scripts/run_search_pipeline.py --no-llm
+uv run pytest tests --cov=src --cov-branch --cov-fail-under=90
+uv run python scripts/review --project-root "$PWD"
+```
+
+`pyproject.toml` resolves the pinned `research-project-template==5.3.0` SDK from
+the public `docxology/template` release tag `v5.3.0`, and `uv.lock` records the
+exact commit. No uv source path points outside this repository.
+
 ## Intentional Non-Standalone Dependencies
 
 The project declares `research-project-template` as its runtime SDK dependency.

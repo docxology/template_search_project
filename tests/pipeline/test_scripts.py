@@ -27,7 +27,7 @@ def _make_run(tmp_path: Path) -> Path:
     project_root = tmp_path / "proj"
     project_root.mkdir()
     # Copy authored manuscript inputs and the bundled corpus into the isolated project.
-    shutil.copytree(PROJECT_ROOT / "manuscript", project_root / "manuscript")
+    shutil.copytree(PROJECT_ROOT / "docs" / "manuscript", project_root / "docs" / "manuscript")
     (project_root / "data").mkdir()
     corpus_src = PROJECT_ROOT / "data" / "corpus.json"
     (project_root / "data" / "corpus.json").write_text(corpus_src.read_text(encoding="utf-8"), encoding="utf-8")
@@ -40,7 +40,7 @@ def _run_offline_pipeline(project_root: Path) -> subprocess.CompletedProcess[str
         "run_search_pipeline.py",
         [
             "--config",
-            str(project_root / "manuscript" / "config.yaml"),
+            str(project_root / "docs" / "manuscript" / "config.yaml"),
             "--project-root",
             str(project_root),
             "--no-llm",

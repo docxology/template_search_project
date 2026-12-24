@@ -21,7 +21,7 @@ from infrastructure.core.files.secure_write import (
 )
 
 from template_search_project.publish.bibliography import GENERATED_SUPPLEMENT_NAME, project_bibliographies
-from template_search_project.publish.config import DeepSearchConfig, ProjectConfig
+from template_search_project.publish.config import DeepSearchConfig, ProjectConfig, manuscript_dir
 from template_search_project.publish.deep_custody import admit_composed_supplement, admit_deep_producer
 
 
@@ -175,19 +175,19 @@ def write_resolved_manuscript_tree(
         if config is not None and config.deep_search.enabled
         else None
     )
-    manuscript_dir = root / "manuscript"
+    manuscript_root = manuscript_dir(root)
     out_dir = root / "output" / "manuscript"
     supplement = (
         admit_composed_supplement(root, config.deep_search, admitted)
         if config is not None and admitted is not None
         else None
     )
-    if (manuscript_dir / GENERATED_SUPPLEMENT_NAME).exists() or (
-        manuscript_dir / GENERATED_SUPPLEMENT_NAME
+    if (manuscript_root / GENERATED_SUPPLEMENT_NAME).exists() or (
+        manuscript_root / GENERATED_SUPPLEMENT_NAME
     ).is_symlink():
         raise ValueError("Authored manuscript uses the reserved generated supplement name")
 
-    for md_file in sorted(manuscript_dir.glob("*.md")):
+    for md_file in sorted(manuscript_root.glob("*.md")):
         text = read_bytes_confined(root, md_file).decode("utf-8")
         atomic_write_text_confined(
             root,
@@ -196,11 +196,11 @@ def write_resolved_manuscript_tree(
         )
 
     for aux in ["config.yaml"]:
-        src = manuscript_dir / aux
+        src = manuscript_root / aux
         if src.is_file():
             atomic_write_bytes_confined(root, out_dir / aux, read_bytes_confined(root, src))
 
-    for bib in sorted(manuscript_dir.glob("*.bib")):
+    for bib in sorted(manuscript_root.glob("*.bib")):
         atomic_write_bytes_confined(root, out_dir / bib.name, read_bytes_confined(root, bib))
 
     generated_paths: tuple[str, ...]

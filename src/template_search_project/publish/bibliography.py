@@ -19,6 +19,8 @@ from infrastructure.core.files.secure_write import (
 )
 from infrastructure.reference.citation import BibDatabase, BibEntry, parse_bibtex, render_database
 
+from template_search_project.publish.config import manuscript_dir
+
 GENERATED_BIB_NAME = "generated_search.bib"
 GENERATED_SUPPLEMENT_NAME = "S02_generated_literature_review.md"
 
@@ -97,7 +99,7 @@ def _assert_same_work(existing: BibEntry, generated: BibEntry) -> None:
 def _curated(project_root: Path) -> tuple[dict[str, BibEntry], dict[Path, bytes]]:
     snapshot: dict[Path, bytes] = {}
     entries: dict[str, BibEntry] = {}
-    for path in sorted((project_root / "manuscript").glob("*.bib")):
+    for path in sorted(manuscript_dir(project_root).glob("*.bib")):
         if path.name == GENERATED_BIB_NAME:
             raise ValueError(f"Authored bibliography uses reserved generated name: {path.name}")
         raw = read_bytes_confined(project_root, path)
@@ -111,7 +113,7 @@ def _curated(project_root: Path) -> tuple[dict[str, BibEntry], dict[Path, bytes]
 
 
 def _unchanged(root: Path, snapshot: dict[Path, bytes]) -> None:
-    if set((root / "manuscript").glob("*.bib")) != set(snapshot):
+    if set(manuscript_dir(root).glob("*.bib")) != set(snapshot):
         raise ValueError("Authored bibliography file set changed during projection")
     for path, raw in snapshot.items():
         if read_bytes_confined(root, path) != raw:

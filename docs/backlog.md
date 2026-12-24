@@ -48,7 +48,7 @@ keeps a capability blocked rather than silently promoting it.
 
 ## Test and validator gaps
 
-- Keep `src/review_report.py` above the project coverage floor with no-mock
+- Keep `src/template_search_project/analysis/review_report.py` above the project coverage floor with no-mock
   tests for subprocess environment policy, syntax-error handling, import
   boundaries, and explicit skipped/disabled/not-materialised statuses.
 - Retrieval-coverage claims remain bounded by the bundled offline corpus; any

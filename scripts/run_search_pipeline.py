@@ -9,9 +9,9 @@ local Ollama server, and the command-line argument set.
 
 Usage:
 
-    uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py
-    uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py \
-        --config projects/templates/template_search_project/manuscript/config.yaml \
+    python scripts/run_search_pipeline.py
+    python scripts/run_search_pipeline.py \
+        --config docs/manuscript/config.yaml \
         --no-llm
 
 Environment:
@@ -36,7 +36,7 @@ finally:
     sys.path[:] = _original_import_paths
 sys.path.insert(0, str(_project_root / "src"))
 
-from template_search_project.publish.config import load_project_config
+from template_search_project.publish.config import load_project_config, manuscript_config_path
 from template_search_project.pipeline.dotenv import load_dotenv
 from template_search_project.search.search_pipeline_cli import run_search_pipeline_cli
 
@@ -50,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--config",
-        default=str(_project_root / "manuscript" / "config.yaml"),
-        help="Path to manuscript/config.yaml",
+        default=str(manuscript_config_path(_project_root)),
+        help="Path to the manuscript config.yaml (defaults to docs/manuscript/config.yaml).",
     )
     parser.add_argument(
         "--project-root",

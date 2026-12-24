@@ -6,8 +6,8 @@ shows how the project delegates common retrieval and citation work to Template.
 
 | What you are tracing | Start here |
 | --- | --- |
-| Standard query orchestration | [`run_literature_pipeline`](../../src/pipeline.py) and [configuration](../configuration.md) |
-| Per-keyword search and selection | [`run_deep_search`](../../src/deep_search.py) and [source reference](src.md) |
+| Standard query orchestration | [`run_literature_pipeline`](../../src/template_search_project/pipeline/pipeline.py) and [configuration](../configuration.md) |
+| Per-keyword search and selection | [`run_deep_search`](../../src/template_search_project/search/deep_search.py) and [source reference](src.md) |
 | The order of analysis, report composition, figures, and manuscript hydration | [Script reference](scripts.md) and [rendering pipeline](../rendering_pipeline.md) |
 | Offline runs and corpus input ownership | [Data reference](data.md) and [offline quickstart](../quickstart.md) |
 | Expected report, bibliography, or dashboard paths | [Output conventions](../output_conventions.md) |

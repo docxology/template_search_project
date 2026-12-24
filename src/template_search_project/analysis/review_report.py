@@ -28,6 +28,7 @@ from infrastructure.core.files.secure_write import atomic_write_text_confined, r
 from tempfile import TemporaryDirectory
 from .report_inputs import capture_report_inputs, ReportInputs
 from .analysis import validate_bibliography_completeness, audit_infrastructure_imports
+from template_search_project.publish.config import manuscript_dir
 
 
 def project_paths(project_root: Path) -> tuple[Path, Path]:
@@ -246,7 +247,8 @@ def _generate_review_report(
     bibliography = validate_bibliography_completeness(project_root)
     imports = audit_infrastructure_imports(project_root)
 
-    bib_path = project_root / "manuscript" / "references.bib"
+    manuscript_root = manuscript_dir(project_root)
+    bib_path = manuscript_root / "references.bib"
     bib_text = bib_path.read_text(encoding="utf-8")
     bib_entries = bib_text.count("@")
 
@@ -296,8 +298,8 @@ def _generate_review_report(
         + ", ".join(sorted(os.listdir(project_root / "tests")))
     )
     lines.append(
-        f"**manuscript/ files** ({len(os.listdir(project_root / 'manuscript'))}):  "
-        + ", ".join(sorted(os.listdir(project_root / "manuscript")))
+        f"**manuscript/ files** ({len(os.listdir(manuscript_root))}):  "
+        + ", ".join(sorted(os.listdir(manuscript_root)))
     )
     lines.append(
         f"**scripts/ executables** ({len(os.listdir(project_root / 'scripts'))}):  "
@@ -343,7 +345,7 @@ def _generate_review_report(
     lines.append("**99_references.md** present (defers to .bib)")
     cite_pat = re.compile(r"\[@[\w:]+\]")
     cite_keys: set[str] = set()
-    for md in (project_root / "manuscript").glob("*.md"):
+    for md in manuscript_root.glob("*.md"):
         if md.name == "99_references.md":
             continue
         cite_keys.update(cite_pat.findall(md.read_text(encoding="utf-8")))
