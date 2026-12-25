@@ -13,6 +13,7 @@ __pycache__/
 .env
 .env.local
 output/search/cache/
+output/.pipeline/
 # Local artifacts (aligned with template_textbook convention)
 htmlcov/
 coverage_project.json

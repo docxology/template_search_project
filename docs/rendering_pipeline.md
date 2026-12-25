@@ -2,13 +2,13 @@
 
 The configured core analysis reads the bundled `data/corpus.json`, writes generated
 artifacts under `output/`, and hydrates authored manuscript copies for rendering.
-The authored `manuscript/*.md` and curated `manuscript/*.bib` remain source inputs.
+The authored `docs/manuscript/*.md` and curated `docs/manuscript/*.bib` remain source inputs.
 Live retrieval, optional synthesis, and deep composition have explicit commands
 and separate evidence requirements.
 
 ## Configured core analysis
 
-`manuscript/config.yaml` declares `analysis.scripts` in this order:
+`docs/manuscript/config.yaml` declares `analysis.scripts` in this order:
 
 | Order | Script | Outputs and consumers |
 |---|---|---|
@@ -24,8 +24,11 @@ The normal config selects only the local backend, disables abstract/fulltext
 retrieval and synthesis, and disables deep search.
 
 ```bash
-uv run python scripts/runner/execute_pipeline.py \
-  --project templates/template_search_project --mode core --stage analysis
+uv run python scripts/run_search_pipeline.py --no-llm
+uv run python scripts/y_generate_search_figures.py
+uv run python scripts/z_generate_manuscript_variables.py
+uv run python scripts/zz_generate_review_report.py
+uv run python scripts/zzz_build_dashboard.py
 ```
 
 | Generated file | Producer |
@@ -56,9 +59,9 @@ Select the desired deep configuration and enable it explicitly. A local example
 also requires a local corpus path and the same enabled configuration for composition:
 
 ```bash
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
-  --enable --no-llm --corpus projects/templates/template_search_project/data/corpus.json
-uv run python projects/templates/template_search_project/scripts/s_compose_literature_review.py \
+uv run python scripts/run_deep_search.py \
+  --enable --no-llm --corpus data/corpus.json
+uv run python scripts/s_compose_literature_review.py \
   --enable --no-llm
 ```
 
@@ -109,10 +112,11 @@ Variables come from `compute_variables` in
 
 ## Rendering and review
 
-```bash
-uv run python scripts/runner/execute_pipeline.py \
-  --project templates/template_search_project --mode core --stage render_pdf
-```
+The platform renderer consumes `output/manuscript/` after the configured core
+analysis and explicit deep composition (when enabled). Install Pandoc and a
+LaTeX toolchain before rendering; the renderer is provided by the selected
+`infrastructure.rendering` platform package, not by a standalone orchestration
+script in this checkout.
 
 The actual renderer prefers populated `output/manuscript/`. It consumes the
 hydrated markdown and the complete bibliography union in that selected directory,
@@ -121,10 +125,7 @@ requires the configured Pandoc/LaTeX tools. Source checks or fixture receipts do
 not substitute for a successful current rendering.
 
 The working PDF is
-`projects/templates/template_search_project/output/pdf/template_search_project_combined.pdf`.
-Copy/promotion places final artifacts under
-`output/templates/template_search_project/` when that stage succeeds. Runtime
-logs, checkpoints, receipts, and build intermediates remain local diagnostics.
+`output/pdf/template_search_project_combined.pdf`.
 
 `scripts/review` reads `review_config.yaml`. Reviews cover bibliography and link
 validation, variable resolution, output integrity, test health, declared

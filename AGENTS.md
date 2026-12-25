@@ -4,23 +4,23 @@
 
 Exemplar project demonstrating end-to-end use of the
 `infrastructure/search/`, `infrastructure/reference/`, and
-`infrastructure/llm/` modules. Mirrors the structure of
-`projects/templates/template_code_project/` so the pipeline runner discovers
-and executes both projects with the same code.
+`infrastructure/llm/` modules. Mirrors the structure of the sibling
+`template_code_project` exemplar so the same pipeline conventions apply to both
+projects.
 
 Decision memory and verifier hardening follow [`docs/rules/memory_and_decision_records.md`](https://github.com/docxology/template/blob/main/docs/rules/memory_and_decision_records.md): use nearby `WHY:` comments only for surprising local choices, keep volatile counts generated, and add negative controls for verifier-like gates.
 
-Subfolder documentation: [`docs/AGENTS.md`](docs/AGENTS.md), [`manuscript/AGENTS.md`](manuscript/AGENTS.md), [`src/AGENTS.md`](src/template_search_project/AGENTS.md), [`tests/AGENTS.md`](tests/AGENTS.md), [`scripts/AGENTS.md`](scripts/AGENTS.md) (each with a [`README.md`](README.md) in the same directory).
+Subfolder documentation: [`docs/AGENTS.md`](docs/AGENTS.md), [`docs/manuscript/AGENTS.md`](docs/manuscript/AGENTS.md), [`src/AGENTS.md`](src/template_search_project/AGENTS.md), [`tests/AGENTS.md`](tests/AGENTS.md), [`scripts/AGENTS.md`](scripts/AGENTS.md) (each with a [`README.md`](README.md) in the same directory).
 
 ## Layout
 
 ```mermaid
 flowchart TB
-    ROOT[/projects/templates/template_search_project/]
+    ROOT[/<repo-root>/]
     ROOT --> SRC_DIR[/src<br/>domain logic/]
     ROOT --> TESTS_DIR[/tests<br/>real-data tests/]
     ROOT --> SCR_DIR[/scripts<br/>thin orchestrators/]
-    ROOT --> MAN_DIR[/manuscript/]
+    ROOT --> MAN_DIR[/docs/manuscript/]
     ROOT --> DATA_DIR[/data<br/>committed corpus/]
     ROOT --> DOCS_DIR[/docs/]
     ROOT --> OUT_DIR[/output<br/>regeneratable/]
@@ -70,7 +70,7 @@ flowchart TB
 
 * `src/template_search_project/publish/config.py::ProjectConfig` — every knob is here. Adding a new flag
   means: add a field to the dataclass, add YAML parsing in
-  `from_dict`, add a default in `manuscript/config.yaml`. Tests live in
+  `from_dict`, add a default in `docs/manuscript/config.yaml`. Tests live in
   `tests/publish/test_config.py`.
 
 * `src/template_search_project/pipeline/pipeline.py::run_literature_pipeline` — the single-query search →
@@ -107,7 +107,7 @@ Abstract and full-text enrichment run only when their configured flags are enabl
 and provider data is available. Each paper gets a multi-section markdown reading
 note when LLM generation is enabled and succeeds.
 See [`src/template_search_project/search/deep_search.py`](src/template_search_project/search/deep_search.py) and
-[`manuscript/07_deep_search.md`](manuscript/07_deep_search.md).
+[`docs/manuscript/07_deep_search.md`](docs/manuscript/07_deep_search.md).
 
 | Command | Behaviour |
 |---|---|
@@ -121,7 +121,7 @@ See [`src/template_search_project/search/deep_search.py`](src/template_search_pr
 ## Testing
 
 ```bash
-uv run pytest projects/templates/template_search_project/tests/ -v
+uv run pytest tests/ -v
 ```
 
 The default suite uses local files, real loopback HTTP providers, deterministic
@@ -148,7 +148,7 @@ empirical assertion language in fixture-backed synthesis.
 
 To target a different topic:
 
-1. Edit `manuscript/config.yaml` → `project_config.search.query`.
+1. Edit `docs/manuscript/config.yaml` → `project_config.search.query`.
 2. Adjust `project_config.search.year_min` / `year_max` / `sources` as needed.
 3. Re-run `scripts/run_search_pipeline.py`.
 
@@ -170,14 +170,13 @@ Configurable gate via [`scripts/review`](scripts/review) and [`review_config.yam
 List stages:
 
 ```bash
-cd projects/templates/template_search_project && uv run python scripts/review --list
+uv run python scripts/review --list
 ```
 
 Run all enabled stages (from repo root):
 
 ```bash
-uv run python projects/templates/template_search_project/scripts/review \
-  --project-root "$(pwd)/projects/templates/template_search_project"
+uv run python scripts/review --project-root "$(pwd)"
 ```
 
 ### Available stages
@@ -185,11 +184,12 @@ uv run python projects/templates/template_search_project/scripts/review \
 | Name | Validates | Backend |
 |------|-----------|---------|
 | `prerender_validation` | Source markdown gate | `infrastructure.validation.cli prerender` (`--repo-root` is `.` with project `cwd`) |
-| `markdown_links` | Repo link scan | `infrastructure.validation.cli links` |
+| `markdown_links` | Repo link scan (generated `output/` figure links allowlisted) | `template_search_project.analysis.analysis` |
 | `bibtex_validation` | BibTeX strict | `infrastructure.reference.citation.cli validate` |
 | `bibliography_completeness` | `[@key]` ↔ `.bib` | `template_search_project.analysis.analysis` (subprocess) |
 | `variables_resolved` | `{{TOKENS}}` | `template_search_project.analysis.analysis` |
 | `output_integrity` | `output/` | `infrastructure.validation.cli integrity` |
+| `output_freshness` | Committed deterministic output vs fresh offline run | `template_search_project.analysis.analysis` |
 | `test_suite_health` | pytest + coverage | subprocess |
 | `infrastructure_usage` | `infrastructure.*` imports | `template_search_project.analysis.analysis` |
 | `determinism_check` | cache / seed / temperature | `template_search_project.analysis.analysis` |
@@ -235,8 +235,8 @@ keys configured, use those first. For uncovered web-search or data-endpoint
 gaps, the Layer-1 Monid gateway (`infrastructure/search/monid/`) provides
 `discover` / `inspect` / `run` with per-endpoint wallet pricing. Compare
 direct-provider USD/1k list prices via
-[`infrastructure/search/monid/PRICING.md`](../../../infrastructure/search/monid/PRICING.md);
+[`infrastructure/search/monid/PRICING.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/PRICING.md);
 upstream skill:
-[`infrastructure/search/monid/SKILL.md`](../../../infrastructure/search/monid/SKILL.md).
+[`infrastructure/search/monid/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/SKILL.md).
 Requires `MONID_API_KEY` and spends prepaid balance — never wire into default
 CI or pipeline stages.

@@ -26,6 +26,7 @@ from template_search_project.search.deep_search import (
     run_deep_search,
     safe_id,
     slugify,
+    unique_slug,
 )
 
 
@@ -821,3 +822,111 @@ class TestAggregateCitationKeyCollision:
         # Both keys must be distinct, and the second must carry an alphabetic suffix.
         assert len(set(keys)) == 2
         assert {keys[0], keys[1]} == {"smith2024method", "smith2024methoda"}
+
+
+class TestSlugDisambiguation:
+    """Distinct keywords that normalize to the same slug must not overwrite
+    each other's per-keyword artifacts."""
+
+    def test_unique_slug_appends_deterministic_suffixes(self):
+        used: set[str] = set()
+        assert unique_slug("convex optimization", used) == "convex_optimization"
+        assert unique_slug("convex-optimization", used) == "convex_optimization_2"
+        assert unique_slug("Convex_Optimization", used) == "convex_optimization_3"
+
+    def test_colliding_keywords_write_distinct_directories(self, tmp_path: Path):
+        corpus = _make_corpus(tmp_path)
+        config = _config(
+            tmp_path,
+            keywords=["convex optimization", "convex-optimization"],
+            llm_per_paper=False,
+        )
+        artifacts = run_deep_search(
+            config,
+            project_root=tmp_path,
+            corpus_path=corpus,
+            llm=None,
+        )
+
+        slugs = [kr.slug for kr in artifacts.keyword_results]
+        assert slugs == ["convex_optimization", "convex_optimization_2"]
+        assert len(set(slugs)) == 2
+
+        directories = [kr.output_dir for kr in artifacts.keyword_results]
+        assert all(d is not None for d in directories)
+        assert len({d.name for d in directories}) == 2
+        for directory in directories:
+            assert directory is not None
+            assert (directory / "papers.json").is_file()
+            assert (directory / "reading_report.md").is_file()
+
+        payload = json.loads(artifacts.aggregate_json_path.read_text(encoding="utf-8"))
+        assert payload["keywords"] == ["convex optimization", "convex-optimization"]
+
+
+class TestPerKeywordCitationKeys:
+    """Per-keyword citation keys must be unique and agree with the aggregate."""
+
+    def test_per_keyword_keys_match_aggregate_for_collisions(self, tmp_path: Path):
+        corpus_path = tmp_path / "corpus.json"
+        corpus_path.write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "doi:10.1/one",
+                        "title": "Method One",
+                        "authors": ["Smith, A"],
+                        "year": 2024,
+                        "doi": "10.1/one",
+                    },
+                    {
+                        "id": "doi:10.1/two",
+                        "title": "Method Two",
+                        "authors": ["Smith, A"],
+                        "year": 2024,
+                        "doi": "10.1/two",
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
+        config = _config(
+            tmp_path,
+            keywords=["method"],
+            llm_per_paper=False,
+            max_results_per_keyword=10,
+        )
+        artifacts = run_deep_search(
+            config,
+            project_root=tmp_path,
+            corpus_path=corpus_path,
+            llm=None,
+        )
+
+        keyword_keys = artifacts.keyword_results[0].citation_keys
+        assert len(set(keyword_keys.values())) == len(keyword_keys) == 2
+        for paper_id, key in keyword_keys.items():
+            assert artifacts.aggregate_citation_keys[paper_id] == key
+
+        report = (artifacts.keyword_results[0].output_dir / "reading_report.md").read_text(encoding="utf-8")
+        assert "[smith2024method]" in report
+        assert "[smith2024methoda]" in report
+
+    def test_shared_paper_uses_same_key_in_every_keyword(self, tmp_path: Path):
+        corpus = _make_corpus(tmp_path)
+        config = _config(
+            tmp_path,
+            keywords=["convex optimization", "convex-optimization"],
+            llm_per_paper=False,
+        )
+        artifacts = run_deep_search(
+            config,
+            project_root=tmp_path,
+            corpus_path=corpus,
+            llm=None,
+        )
+
+        for kr in artifacts.keyword_results:
+            for paper_id, key in kr.citation_keys.items():
+                if paper_id in artifacts.aggregate_citation_keys:
+                    assert key == artifacts.aggregate_citation_keys[paper_id]

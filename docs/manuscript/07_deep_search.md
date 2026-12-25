@@ -67,7 +67,7 @@ A successful deep-search run writes the following artefacts (paths shown relativ
 
 ```mermaid
 flowchart TB
-    P["projects/templates/template_search_project/"]
+    P["<repo-root>/"]
     P --> OUT["output/deep_search/"]
     P --> BIB[output/bibliography/references_deep.bib]
 
@@ -106,12 +106,12 @@ Commit any subset of these caches to version control to freeze a run.
 The [Paperclip backend](https://paperclip.gxl.ai) is opt-in. Enable it
 by:
 
-1. Creating `projects/templates/template_search_project/.env` (gitignored) with
+1. Creating `.env` (gitignored) at the repository root with
    your `PAPERCLIP_API_KEY=gxl_…` (template at `.env.example`).
 2. Including `paperclip` in `project_config.deep_search.sources`.
 
 The orchestrator scripts auto-load `.env` via the lightweight
-`src.dotenv` module before constructing the backend list. The
+`src/template_search_project/pipeline/dotenv.py` module before constructing the backend list. The
 `PaperclipBackend` adapter mirrors the wire protocol of the official
 `gxl_paperclip` Python SDK: `POST /papers` with an `X-API-Key` header
 and a JSON-RPC `tools/call` envelope. We support both the modern
@@ -128,22 +128,22 @@ the production endpoint may return during migration) is captured into
 
 ```bash
 # Run with everything from config.yaml (assumes project_config.deep_search.enabled: true)
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py
+uv run python scripts/run_deep_search.py
 
 # Force-enable without touching config.yaml
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py --enable
+uv run python scripts/run_deep_search.py --enable
 
 # Override keyword list at the command line
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
+uv run python scripts/run_deep_search.py \
     --enable --keyword "convex optimization" --keyword "stochastic gradient descent"
 
 # Skip LLM stage even when config enables it
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py --enable --no-llm
+uv run python scripts/run_deep_search.py --enable --no-llm
 
 # Bypass cache (writes still happen)
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py --enable --no-cache
+uv run python scripts/run_deep_search.py --enable --no-cache
 
 # Local-corpus mode (offline · CI-friendly)
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
-    --enable --corpus projects/templates/template_search_project/data/corpus.json
+uv run python scripts/run_deep_search.py \
+    --enable --corpus data/corpus.json
 ```

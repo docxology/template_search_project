@@ -8,10 +8,10 @@ truth for that mapping.
 
 ```mermaid
 flowchart TB
-    P["projects/templates/template_search_project/"]
+    P["<repo-root>/"]
     P --> DAT["data/<br/>committed"]
-    P --> MAN["manuscript/"]
-    P --> OUT["output/<br/>regeneratable · gitignored"]
+    P --> MAN["docs/manuscript/"]
+    P --> OUT["output/<br/>regeneratable"]
 
     DAT --> CORP_IN[corpus.json<br/>offline default corpus]
 

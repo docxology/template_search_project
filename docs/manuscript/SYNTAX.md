@@ -1,6 +1,6 @@
 # Manuscript Syntax Reference (search_project)
 
-Project-specific overlay on the canonical [`docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md) — read that file first; this file documents **search_project**-specific conventions.
+Project-specific overlay on the canonical [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — read that file first; this file documents **search_project**-specific conventions.
 
 The standard [bibliography](references.bib) and [deep-search bibliography](references_deep.bib) are curated inputs. The search scripts write separate databases to `output/bibliography/`. The hydrator checks for conflicting records and places extra keys in `output/manuscript/generated_search.bib`. Renderers use all prepared bibliography files together.
 
@@ -18,9 +18,9 @@ When you write a manual `[@key]` reference, the key must already exist in either
 
 ```bash
 uv run python -m infrastructure.reference.citation.cli validate \
-    projects/templates/template_search_project/manuscript/references.bib --strict
+    docs/manuscript/references.bib --strict
 uv run python -m infrastructure.reference.citation.cli validate \
-    projects/templates/template_search_project/manuscript/references_deep.bib --strict
+    docs/manuscript/references_deep.bib --strict
 ```
 
 ## Section labels
@@ -46,15 +46,15 @@ Three diagnostic figures are produced by `scripts/y_generate_search_figures.py` 
 
 | Label | PNG filename | Generator |
 |---|---|---|
-| `{#fig:papers_per_source}` | `output/figures/papers_per_source.png` | `src/publish/figures.py::plot_papers_per_source` |
-| `{#fig:year_histogram}` | `output/figures/year_histogram.png` | `src/publish/figures.py::plot_year_histogram` |
-| `{#fig:score_distribution}` | `output/figures/score_distribution.png` | `src/publish/figures.py::plot_score_distribution` |
+| `{#fig:papers_per_source}` | `output/figures/papers_per_source.png` | `src/template_search_project/publish/figures.py::plot_papers_per_source` |
+| `{#fig:year_histogram}` | `output/figures/year_histogram.png` | `src/template_search_project/publish/figures.py::plot_year_histogram` |
+| `{#fig:score_distribution}` | `output/figures/score_distribution.png` | `src/template_search_project/publish/figures.py::plot_score_distribution` |
 
 Reference with `[@fig:papers_per_source]`, `[@fig:year_histogram]`, `[@fig:score_distribution]`. Always use **underscored** labels — pandoc-crossref accepts dashes but mixed conventions confuse downstream tooling.
 
 ## `{{TOKEN}}` substitution
 
-`scripts/z_generate_manuscript_variables.py` (and the deep-search variant) replaces these tokens at render time. Defined in [`src/publish/manuscript_variables.py`](../src/template_search_project/publish/manuscript_variables.py):
+`scripts/z_generate_manuscript_variables.py` (and the deep-search variant) replaces these tokens at render time. Defined in [`src/template_search_project/publish/manuscript_variables.py`](../../src/template_search_project/publish/manuscript_variables.py):
 
 | Token | Source |
 |---|---|
@@ -83,8 +83,8 @@ When a token has no value (e.g. before any deep-search run), the resolver substi
 
 ## See also
 
-- [`../../../../docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md) — Repository-wide canonical semantics
+- [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — Repository-wide canonical semantics
 - [`AGENTS.md`](AGENTS.md) — Substitution-marker registry
-- [`../docs/output_conventions.md`](../docs/output_conventions.md) — What lands in `output/`
-- [`../../../../infrastructure/search/literature/SKILL.md`](../../../../infrastructure/search/literature/SKILL.md) — Search backend API
-- [`../../../../infrastructure/reference/citation/SKILL.md`](../../../../infrastructure/reference/citation/SKILL.md) — BibTeX read/write API
+- [`../output_conventions.md`](../output_conventions.md) — What lands in `output/`
+- [`infrastructure/search/literature/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/search/literature/SKILL.md) — Search backend API
+- [`infrastructure/reference/citation/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/reference/citation/SKILL.md) — BibTeX read/write API

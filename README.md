@@ -88,31 +88,33 @@ flowchart LR
 
 ```bash
 # ── Standard (single-query) pipeline ────────────────────────────────
-uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py
-uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py --no-llm
-uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py \
+uv run python scripts/run_search_pipeline.py
+uv run python scripts/run_search_pipeline.py --no-llm
+uv run python scripts/run_search_pipeline.py \
     --corpus path/to/corpus.json
 
 # ── Deep search (multi-keyword) ─────────────────────────────────────
-# Reads `deep_search:` block from config.yaml. It is disabled by default;
-# enable it only after selecting a provenance-backed source. Each keyword
-# then runs its own search (max 100 by default, see the Configuration table
-# below). Enrichment and LLM notes are independent opt-in switches. See
-# manuscript/07_deep_search.md for details.
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py --enable
+# Reads `deep_search:` block from docs/manuscript/config.yaml. It is
+# disabled by default; enable it only after selecting a provenance-backed
+# source. Each keyword then runs its own search (max 100 by default, see
+# the Configuration table below). Enrichment and LLM notes are independent
+# opt-in switches. See docs/manuscript/07_deep_search.md for details.
+uv run python scripts/run_deep_search.py --enable
 
 # Override keyword list from the CLI:
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
+uv run python scripts/run_deep_search.py \
     --enable --keyword "convex optimization" --keyword "stochastic gradient descent"
 
 # CI-safe (no LLM, no network):
-uv run python projects/templates/template_search_project/scripts/run_deep_search.py \
+uv run python scripts/run_deep_search.py \
     --enable --no-llm \
-    --corpus projects/templates/template_search_project/data/corpus.json \
+    --corpus data/corpus.json \
     --keyword "convex" --keyword "stochastic"
 ```
 
-This project also has its own standalone repository (`docxology/template_search_project`) for source, DOI metadata, and tracked rendered artifacts — see [`STANDALONE.md`](STANDALONE.md) for what changes outside the monorepo. Use the monorepo above when you need the full shared infrastructure, pipeline stages, or cross-template validation.
+This standalone repository (`docxology/template_search_project`) contains the
+source, DOI metadata, and tracked rendered artifacts. See [`STANDALONE.md`](STANDALONE.md)
+for the standalone layout and boundary contracts.
 
 After the run, look in `output/`:
 
@@ -163,7 +165,7 @@ flowchart TB
 
 ## Configuration
 
-Every knob lives in [`manuscript/config.yaml`](manuscript/config.yaml). The
+Every knob lives in [`docs/manuscript/config.yaml`](docs/manuscript/config.yaml). The
 defaults shown below are the values that ship with the bundled config —
 they are **CI-safe / offline by default** so a fresh clone can render the
 manuscript with no network and no Ollama server. Switching to live search
@@ -276,7 +278,7 @@ producer retains diagnostics and exits unsuccessfully; it cannot admit compositi
 * `scripts/s_compose_literature_review.py` — explicitly composes current receipt-bound deep output into `output/manuscript/S02_generated_literature_review.md`; outside the default core list.
 * `scripts/y_generate_search_figures.py`, `scripts/z_generate_manuscript_variables.py`, `scripts/zz_generate_review_report.py`, `scripts/zzz_build_dashboard.py` — configured core analysis chain; the dashboard stage runs last and writes `output/web/dashboard.html`, `output/data/dashboard_payload.json`, and `output/reports/dashboard_*.txt`.
 * `tests/` — real-data tests; LLM tested with a deterministic local callable.
-* Per-folder pointers: [`docs/README.md`](docs/README.md), [`manuscript/README.md`](manuscript/README.md), [`src/README.md`](src/template_search_project/README.md), [`tests/README.md`](tests/README.md), [`scripts/README.md`](scripts/README.md).
+* Per-folder pointers: [`docs/README.md`](docs/README.md), [`docs/manuscript/README.md`](docs/manuscript/README.md), [`src/README.md`](src/template_search_project/README.md), [`tests/README.md`](tests/README.md), [`scripts/README.md`](scripts/README.md).
 
 The project enforces the template's two-layer architecture: every reusable
 component is in `infrastructure/`; only project-specific glue is in `src/`;
@@ -284,14 +286,14 @@ component is in `infrastructure/`; only project-specific glue is in `src/`;
 
 ## Testing
 
-**Historical verification (2026-08-31)** — `uv run pytest projects/templates/template_search_project/tests/ --cov=projects/templates/template_search_project/src --cov-fail-under=90 -q` → 321 passed, coverage 96.39% (gate ≥90%). <!-- noqa: drift-counts -->
+**Historical verification (2026-08-31)** — `uv run pytest tests/ --cov=src --cov-fail-under=90 -q` → 321 passed, coverage 96.39% (gate ≥90%). <!-- noqa: drift-counts -->
 
 ```bash
-uv run pytest projects/templates/template_search_project/tests/ -v
+uv run pytest tests/ -v
 ```
 
 Current measurement and provenance are generated in
-[`COUNTS.md`](../../../docs/_generated/COUNTS.md). The dated result above is retained
+[`COUNTS.md`](https://github.com/docxology/template/blob/main/docs/_generated/COUNTS.md). The dated result above is retained
 as history rather than substituted for a fresh own-project receipt.
 
 All tests use real implementations:
@@ -330,25 +332,23 @@ Quality gate via [`scripts/review`](scripts/review) and [`review_config.yaml`](r
 
 ```bash
 # From repository root
-uv run python projects/templates/template_search_project/scripts/review \
-  --project-root "$(pwd)/projects/templates/template_search_project"
+uv run python scripts/review --project-root "$(pwd)"
 
 # List stages
-uv run python projects/templates/template_search_project/scripts/review --list \
-  --project-root "$(pwd)/projects/templates/template_search_project"
+uv run python scripts/review --list --project-root "$(pwd)"
 ```
 
-Local operations: configured `output/.pipeline/review/stage_<name>.json` and `summary.json`. Public output: `output/review/REVIEW_REPORT.md`, an informational recomputation of current source/domain findings. Existing JSON under `output/review/` is immutable historical evidence indexed in [`HISTORY.md`](output/review/HISTORY.md), never current acceptance. See [`AGENTS.md`](AGENTS.md#review-phase) for the stage table.
+Local operations: configured `output/.pipeline/review/stage_<name>.json` and `summary.json`. Public output: `output/review/REVIEW_REPORT.md`, an informational recomputation of current source/domain findings. Existing JSON under `output/review/` is historical evidence, never current acceptance. See [`AGENTS.md`](AGENTS.md#review-phase) for the stage table.
 
 ## Review configuration snapshot
 
-Default enabled stages validate BibTeX, bibliography completeness vs manuscript cites, infrastructure imports, and determinism settings. Toggle stages in [`review_config.yaml`](review_config.yaml).
+Default enabled stages validate internal Markdown links (with a documented allowlist for generated `output/` figure references), BibTeX, bibliography completeness vs manuscript cites, committed-output freshness, infrastructure imports, and determinism settings. Toggle stages in [`review_config.yaml`](review_config.yaml).
 
 Run manually from the project directory: `uv run python scripts/review`.
 
 ## Related Documentation
 
-* [`manuscript/SYNTAX.md`](manuscript/SYNTAX.md) — Pandoc citation / cross-reference conventions specific to this project.
+* [`docs/manuscript/SYNTAX.md`](docs/manuscript/SYNTAX.md) — Pandoc citation / cross-reference conventions specific to this project.
 * [`../../../docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — repository-wide canonical manuscript semantics.
 * [`docs/modules/literature-search-and-references.md`](https://github.com/docxology/template/blob/main/docs/modules/literature-search-and-references.md)
 * [`docs/guides/literature-workflow-guide.md`](https://github.com/docxology/template/blob/main/docs/guides/literature-workflow-guide.md)
@@ -364,5 +364,5 @@ The selected bibliography test requires Pandoc; CI prepares the pinned converter
 before running it.
 Further hardening can add live retrieval/provider reproducibility and independent
 bibliography audits. The complete suites and native/provider acceptance remain opt-in;
-see [functional CI and hardening](../../../docs/development/ci.md) for commands
+see [functional CI and hardening](https://github.com/docxology/template/blob/main/docs/development/ci.md) for commands
 and the evidence each lane establishes.

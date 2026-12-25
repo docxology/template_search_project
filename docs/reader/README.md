@@ -6,6 +6,5 @@ deep-search literature supplement. Standard search references come from
 [references.bib](../manuscript/references.bib). The supplement cites the
 separate [references_deep.bib](../manuscript/references_deep.bib).
 
-The [original HTML snapshot](../../output/web/index.html) remains in the
-published output tree. For a current PDF or to refresh this reader, use the
+The original HTML snapshot remains in the published output tree at `output/web/index.html`. For a current PDF or to refresh this reader, use the
 [pinned offline build and reader checks](../rendering_pipeline.md#refresh-the-current-html-reader).

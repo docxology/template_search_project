@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Project-local agent-facing documentation. This is the operational rulebook for AI agents and contributors working inside the literature-discovery exemplar. Repo-wide literature references live under [`docs/modules/`](../../../../docs/modules/) and [`docs/guides/`](../../../../docs/guides/); manuscript-syntax canon lives at [`docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md).
+Project-local agent-facing documentation. This is the operational rulebook for AI agents and contributors working inside the literature-discovery exemplar. Repo-wide literature references live under [`docs/modules/`](https://github.com/docxology/template/tree/main/docs/modules) and [`docs/guides/`](https://github.com/docxology/template/tree/main/docs/guides); manuscript-syntax canon lives at [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md).
 
 ## File Inventory
 
@@ -14,7 +14,7 @@ Project-local agent-facing documentation. This is the operational rulebook for A
 | [`deep_search_snapshot.md`](deep_search_snapshot.md) | Historical tables for the authored supplement |
 | [`agent_instructions.md`](agent_instructions.md) | Behavioural constraints for AI agents (read-first priority) — 7 rules + verification checklist |
 | [`architecture.md`](architecture.md) | Two-layer compliance, module-responsibilities table, idempotency contract |
-| [`testing_philosophy.md`](testing_philosophy.md) | Zero-mock + LLM-as-callable; live counts in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md) |
+| [`testing_philosophy.md`](testing_philosophy.md) | Zero-mock + LLM-as-callable; live counts in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/main/docs/_generated/COUNTS.md) |
 | [`rendering_pipeline.md`](rendering_pipeline.md) | Explicit core allowlist, opt-in deep composition, hydrated bibliography/S02 dependencies, rendering |
 | [`style_guide.md`](style_guide.md) | 7 rules: zero-mock, infrastructure delegation, thin orchestrator, show-not-tell, explicit paths, dataclass standards, error messages |
 | [`syntax_guide.md`](syntax_guide.md) | Pandoc-crossref labels, `{{TOKEN}}` registry from `src/template_search_project/publish/manuscript_variables.py`, curated/generated citation rule |
@@ -39,7 +39,7 @@ This sequence is intentional. Each document provides context the next assumes:
 
 **Read-first protocol.** Skipping `agent_instructions.md` is the most common source of errors: agents who skip it tend to introduce mocks (violating Rule 1 of `style_guide.md`), import `infrastructure.rendering` or `infrastructure.scientific` from `src/` (violating Rule 3 of `agent_instructions.md`), or hardcode numbers in manuscript prose (violating Rule 4 of `style_guide.md`).
 
-**Declared layer boundary.** `manuscript/layer_contract.yaml` admits exact generic platform adapters, including mature confined I/O and source custody. Domain algorithms remain project-owned; synthesis accepts a real callable. Controlled functions exercise behavior without establishing actual model acceptance.
+**Declared layer boundary.** `docs/manuscript/layer_contract.yaml` admits exact generic platform adapters, including mature confined I/O and source custody. Domain algorithms remain project-owned; synthesis accepts a real callable. Controlled functions exercise behavior without establishing actual model acceptance.
 
 **Zero-mock enforcement.** No `unittest.mock`, `MagicMock`, `@patch`, or `create_autospec` anywhere in `tests/`. The LLM is tested by passing a Python function — never a mock — to `synthesise_per_paper` / `synthesise_corpus`.
 
@@ -59,8 +59,8 @@ and evidence boundaries. Earlier count or coverage snapshots are historical.
 
 ## Contracts
 
-- Prefer linking to [`../manuscript/config.yaml`](../manuscript/config.yaml) as the single configuration reference.
-- Paths in docs assume execution from the repository root (`template/`) unless stated otherwise.
+- Prefer linking to [`manuscript/config.yaml`](manuscript/config.yaml) as the single configuration reference.
+- Paths in docs assume execution from the repository root unless stated otherwise.
 - Cross-references inside this directory use relative links.
 
 ## Cross-References
@@ -69,7 +69,6 @@ and evidence boundaries. Earlier count or coverage snapshots are historical.
 - [`../AGENTS.md`](../AGENTS.md) — project-level overview.
 - [`../pyproject.toml`](../pyproject.toml) — coverage-gate settings (`fail_under = 90`, `branch = true`).
 - [`../tests/conftest.py`](../tests/conftest.py) — `sys.path` setup and `MPLBACKEND=Agg`.
-- [`../manuscript/AGENTS.md`](../manuscript/AGENTS.md) — manuscript-directory protocol.
-- [`../manuscript/SYNTAX.md`](../manuscript/SYNTAX.md) — project-local Pandoc syntax overlay.
+- [`manuscript/AGENTS.md`](manuscript/AGENTS.md) — manuscript-directory protocol.
+- [`manuscript/SYNTAX.md`](manuscript/SYNTAX.md) — project-local Pandoc syntax overlay.
 - [`../src/AGENTS.md`](../src/template_search_project/AGENTS.md) — `src/` module-level guide.
-- [`../../../AGENTS.md`](../../../AGENTS.md) — root template documentation.

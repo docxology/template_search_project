@@ -120,6 +120,6 @@ tested_python_versions = ["3.14", "3.15"]
 required_unpaid_capabilities = ["retrieval", "fulltext", "local-synthesis"]
 
 [tool.uv.sources]
-# Standalone checkouts resolve the pinned SDK from its public release tag instead
-# of an unversioned ancestor path outside this repository.
-research-project-template = { git = "https://github.com/docxology/template.git", tag = "v5.3.0" }
+# Standalone checkouts resolve the pinned SDK from an immutable public commit
+# instead of an unversioned ancestor path outside this repository.
+research-project-template = { git = "https://github.com/docxology/template.git", rev = "dcd575061f72389f4b8adebd3aa440ef375dc951" }

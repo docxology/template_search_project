@@ -10,7 +10,7 @@
 - Stable concept DOI: [10.5281/zenodo.21298894](https://doi.org/10.5281/zenodo.21298894)
 - Latest deposited version DOI: [10.5281/zenodo.21298895](https://zenodo.org/records/21298895)
 - Additional declared locations: none declared
-- Metadata source: [`manuscript/config.yaml`](manuscript/config.yaml); citation sidecars live at the project root.
+- Metadata source: [`docs/manuscript/config.yaml`](docs/manuscript/config.yaml); citation sidecars live at the project root.
 
 Additional locations are config-declared publication evidence; the central index records whether external GitHub and Zenodo checks were refreshed.
 
@@ -31,59 +31,50 @@ a literature corpus*: point one config key at a search query (or a
 `deep_search` keyword list) and get a reproducible, deduplicated BibTeX file
 plus an LLM-assisted reading report. If you are implementing algorithms with
 numerical experiments, start from
-[`template_code_project`](../template_code_project/) instead; for a
+[`template_code_project`](https://github.com/docxology/template/tree/main/projects/templates/template_code_project) instead; for a
 statistics-heavy literature *meta-analysis* over a fixed topic, see
-[`template_literature_meta_analysis`](../template_literature_meta_analysis/).
+[`template_literature_meta_analysis`](https://github.com/docxology/template/tree/main/projects/templates/template_literature_meta_analysis).
 
 ## Clean Copy Command
 
-From the template repository root:
+Clone this repository, then rename/place it where your new project should live:
 
 ```bash
-uv run python scripts/audit/copy_exemplar.py \
-  --source templates/template_search_project \
-  --dest projects/working/my_search_project \
-  --new-name my_search_project
+git clone https://github.com/docxology/template_search_project.git my_search_project
 ```
 
-Fallback when the helper is unavailable:
+Fallback when working from a local checkout without Git history:
 
 ```bash
 rsync -a \
-  --exclude '.venv/' --exclude '.pytest_cache/' --exclude '.ruff_cache/' \
-  --exclude 'htmlcov/' --exclude 'output/' --exclude 'rendered/' --exclude '*.egg-info/' \
-  projects/templates/template_search_project/ projects/working/my_search_project/
+  --exclude '.git/' --exclude '.venv/' --exclude '.pytest_cache/' \
+  --exclude '.ruff_cache/' --exclude 'htmlcov/' --exclude 'output/' \
+  --exclude 'rendered/' --exclude '*.egg-info/' \
+  ./ ../my_search_project/
 ```
 
 ## Required Post-Fork Edits
 
-- Update `manuscript/config.yaml` (`project_config.search.query`, `project_config.search.sources`,
-  `project_config.deep_search.keywords`, `publication.*`), `domain_profile.yaml`,
+- Update `docs/manuscript/config.yaml` (`project_config.search.query`,
+  `project_config.search.sources`, `project_config.deep_search.keywords`,
+  `publication.*`), `domain_profile.yaml`,
   `experiment_plan.yaml`, `CITATION.cff`, `.zenodo.json`, `codemeta.json`, and
   `pyproject.toml`.
 - Replace `data/corpus.json` (the bundled offline fixture) with your own
   corpus, or switch `project_config.search.sources` to `[arxiv, crossref]` (and set
   `crossref_mailto`) for live retrieval.
-- Regenerate `manuscript/references.bib`, figures, and manuscript variables
+- Regenerate `docs/manuscript/references.bib`, figures, and manuscript variables
   before updating any manuscript claims.
 
 ## Validation Commands
 
-From the template repository root after copying into `projects/working/`:
+From the repository root (works for the public exemplar or a renamed fork):
 
 ```bash
-uv run pytest projects/working/my_search_project/tests/ \
-  --cov=projects/working/my_search_project/src --cov-fail-under=90
-uv run python projects/working/my_search_project/scripts/run_search_pipeline.py
-uv run python projects/working/my_search_project/scripts/y_generate_search_figures.py
-uv run python projects/working/my_search_project/scripts/z_generate_manuscript_variables.py
-```
-
-For the public exemplar:
-
-```bash
-uv run pytest projects/templates/template_search_project/tests/ \
-  --cov=projects/templates/template_search_project/src --cov-fail-under=90
+uv run pytest tests/ --cov=src --cov-fail-under=90
+uv run python scripts/run_search_pipeline.py
+uv run python scripts/y_generate_search_figures.py
+uv run python scripts/z_generate_manuscript_variables.py
 ```
 
 See [`docs/quickstart.md`](docs/quickstart.md) for the full six-step walkthrough
@@ -103,7 +94,8 @@ uv run python scripts/review --project-root "$PWD"
 ```
 
 `pyproject.toml` resolves the pinned `research-project-template==5.3.0` SDK from
-the public `docxology/template` release tag `v5.3.0`, and `uv.lock` records the
+the public `docxology/template` repository at commit
+`dcd575061f72389f4b8adebd3aa440ef375dc951`, and `uv.lock` records that same
 exact commit. No uv source path points outside this repository.
 
 ## Intentional Non-Standalone Dependencies
@@ -119,7 +111,7 @@ and needs its separate providers and evidence.
 ## What Not To Claim
 
 Do not claim retrieval coverage, novelty, or synthesis findings from a
-renamed fork until `manuscript/references.bib`, the figures in
+renamed fork until `docs/manuscript/references.bib`, the figures in
 `output/figures/`, and `output/data/manuscript_variables.json` have been
 regenerated from the forked query/corpus. The bundled `data/corpus.json` is a
 small deterministic fixture for CI, not evidence about any real research
