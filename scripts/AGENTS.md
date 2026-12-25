@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Thin orchestrators selected in configured order by `scripts/pipeline/stage_02_analysis.py`. No business logic beyond CLI and paths.
+Thin orchestrators selected in configured order by `analysis.scripts`. No business logic beyond CLI and paths.
 
 ## Execution order (default core analysis)
 
-`analysis.scripts` in the manuscript config selects exactly these producers:
+`analysis.scripts` in `docs/manuscript/config.yaml` selects exactly these producers:
 
 | Order | Script | Role |
 |---|---|---|
@@ -31,19 +31,18 @@ fresh audited live-provider and installed-wheel acceptance.
 
 ## Review entrypoint
 
-[`review`](review) (executable Python file) reads [`../review_config.yaml`](../review_config.yaml). Stages that pass `--repo-root` use `.` with `cwd` = project root (`projects/templates/template_search_project`).
+[`review`](review) (executable Python file) reads [`../review_config.yaml`](../review_config.yaml). Stages that pass `--repo-root` use `.` with `cwd` = project root.
 
 From repository root:
 
 ```bash
-uv run python projects/templates/template_search_project/scripts/review \
-  --project-root "$(pwd)/projects/templates/template_search_project"
+uv run python scripts/review --project-root "$(pwd)"
 ```
 
-From project directory:
+From the project directory:
 
 ```bash
-cd projects/templates/template_search_project && uv run python scripts/review
+uv run python scripts/review
 ```
 
 ## Environment

@@ -1,6 +1,6 @@
 # Literature search records by keyword
 
-This is the full historical table previously printed in [Supplement S1](../manuscript/S01_literature_review.md). It preserves all 300 rows in their original order and spelling. Each citation key identifies an entry in the [curated deep-search bibliography](../manuscript/references_deep.bib). The counts describe the recorded search. They do not measure the current offline example.
+This is the full historical table previously printed in [Supplement S1](manuscript/S01_literature_review.md). It preserves all 300 rows in their original order and spelling. Each citation key identifies an entry in the [curated deep-search bibliography](manuscript/references_deep.bib). The counts describe the recorded search. They do not measure the current offline example.
 
 The [original supplement](https://github.com/docxology/template/blob/3eb31fe774097a36a3cef9d9e3ad386e1509669f/projects/templates/template_search_project/manuscript/S01_literature_review.md) records a deep search of arXiv and Crossref using three keywords with a cap of 100 records per keyword. The composition summary reports 300 unique records, 300 per-paper notes and 300 BibTeX entries, with no missing keys. The notes contained no model-generated Contribution paragraphs. These are historical counts from the archived run.
 

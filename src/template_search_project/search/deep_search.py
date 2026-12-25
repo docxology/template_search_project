@@ -168,6 +168,50 @@ def slugify(text: str) -> str:
     return re.sub(r"_+", "_", out).strip("_") or "keyword"
 
 
+def unique_slug(text: str, used: set[str]) -> str:
+    """Return a deterministic, collision-free directory slug for *text*.
+
+    Distinct keywords can normalise to the same :func:`slugify` value (for
+    example ``"convex optimization"`` and ``"convex-optimization"``). The
+    second and subsequent collisions receive a numeric suffix so their
+    per-keyword artifacts never overwrite each other.
+    """
+    base = slugify(text)
+    candidate = base
+    counter = 2
+    while candidate in used:
+        candidate = f"{base}_{counter}"
+        counter += 1
+    used.add(candidate)
+    return candidate
+
+
+def _unique_citation_keys(
+    papers: list[Paper],
+    aggregate_keys: dict[str, str],
+    disambiguate: Callable[[str, set[str]], str],
+) -> dict[str, str]:
+    """Assign per-keyword citation keys that agree with the aggregate.
+
+    Papers present in the aggregate reuse its collision-free key. Any
+    paper the aggregate merge dropped still receives a unique key through
+    the shared disambiguator.
+    """
+    keys: dict[str, str] = {}
+    taken: set[str] = set()
+    for paper in papers:
+        candidate = aggregate_keys.get(paper.id)
+        if candidate is not None and candidate not in taken:
+            keys[paper.id] = candidate
+            taken.add(candidate)
+            continue
+        base = paper_to_bibentry(paper).citation_key
+        unique = disambiguate(base, taken)
+        keys[paper.id] = unique
+        taken.add(unique)
+    return keys
+
+
 def safe_id(paper_id: str) -> str:
     """Process safe id."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", paper_id)
@@ -433,6 +477,16 @@ def write_aggregate_report(
     return path
 
 
+@dataclass
+class _PreparedKeyword:
+    """Interim search/enrichment result used before aggregate keys exist."""
+
+    keyword: str
+    slug: str
+    result: SearchResult
+    enrichment_log: list[FetchResult] = field(default_factory=list)
+
+
 def run_deep_search(
     config: DeepSearchConfig,
     *,
@@ -489,9 +543,14 @@ def run_deep_search(
             confinement_root=root,
         )
 
-    keyword_results: list[KeywordResult] = []
+    from template_search_project.pipeline.pipeline import _disambiguate_citation_key
+
+    # Phase 1 — run every keyword's search/enrichment. Slugs are
+    # disambiguated here so colliding keywords never share a directory.
+    prepared: list[_PreparedKeyword] = []
+    used_slugs: set[str] = set()
     for keyword in config.keywords:
-        slug = slugify(keyword)
+        slug = unique_slug(keyword, used_slugs)
         kw_query = SearchQuery(
             text=keyword,
             max_results=config.max_results_per_keyword,
@@ -508,11 +567,38 @@ def run_deep_search(
         if ft_fetcher is not None:
             for paper in result.papers:
                 enrichment_log.append(ft_fetcher.fetch(paper))
+        prepared.append(_PreparedKeyword(keyword=keyword, slug=slug, result=result, enrichment_log=enrichment_log))
 
-        # Citation keys are needed both for reports and for the bib file.
-        citation_keys: dict[str, str] = {}
-        for paper in result.papers:
-            citation_keys[paper.id] = paper_to_bibentry(paper).citation_key
+    # Phase 2 — deduplicate across keywords and compute the collision-free
+    # aggregate citation-key map before writing per-keyword artifacts. Both
+    # views then agree on the key for any paper shared between keywords.
+    every_paper: list[Paper] = [paper for item in prepared for paper in item.result.papers]
+    aggregate_papers = merge_papers(every_paper)
+
+    # Generate collision-free citation keys for the aggregate.
+    # We delegate to the same disambiguator used by the standard
+    # single-query pipeline (``template_search_project.pipeline.pipeline::_disambiguate_citation_key``)
+    # so the alphabetic→double-letter→numeric suffix rules are shared
+    # source-of-truth and behave identically across both workflows.
+    aggregate_citation_keys: dict[str, str] = {}
+    used_keys: set[str] = set()
+    for paper in aggregate_papers:
+        proto = paper_to_bibentry(paper)
+        unique_key = _disambiguate_citation_key(proto.citation_key, used_keys)
+        aggregate_citation_keys[paper.id] = unique_key
+        used_keys.add(unique_key)
+
+    # Phase 3 — per-keyword citation keys, LLM summaries, and writes.
+    keyword_results: list[KeywordResult] = []
+    for item in prepared:
+        keyword = item.keyword
+        slug = item.slug
+        result = item.result
+        enrichment_log = item.enrichment_log
+
+        # Per-keyword keys reuse the aggregate's collision-free key for any
+        # shared paper; the shared disambiguator handles the remainder.
+        citation_keys = _unique_citation_keys(result.papers, aggregate_citation_keys, _disambiguate_citation_key)
 
         # Per-paper LLM summaries. We do not catch broad exceptions here:
         # if the LLM raises, the deep-search stage fails loudly so the
@@ -573,27 +659,6 @@ def run_deep_search(
         if write_outputs and kw_dir is not None:
             write_keyword_report(kw_dir, kr, project_root=root)
         keyword_results.append(kr)
-
-    # Aggregate across keywords (dedup by DOI/arXiv id).
-    every_paper: list[Paper] = []
-    for kr in keyword_results:
-        every_paper.extend(kr.search_result.papers)
-    aggregate_papers = merge_papers(every_paper)
-
-    # Generate collision-free citation keys for the aggregate.
-    # We delegate to the same disambiguator used by the standard
-    # single-query pipeline (``template_search_project.pipeline.pipeline::_disambiguate_citation_key``)
-    # so the alphabetic→double-letter→numeric suffix rules are shared
-    # source-of-truth and behave identically across both workflows.
-    from template_search_project.pipeline.pipeline import _disambiguate_citation_key
-
-    aggregate_citation_keys: dict[str, str] = {}
-    used_keys: set[str] = set()
-    for paper in aggregate_papers:
-        proto = paper_to_bibentry(paper)
-        unique_key = _disambiguate_citation_key(proto.citation_key, used_keys)
-        aggregate_citation_keys[paper.id] = unique_key
-        used_keys.add(unique_key)
 
     bibtex_path: Path | None = None
     aggregate_json_path: Path | None = None

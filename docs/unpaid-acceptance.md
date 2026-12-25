@@ -8,8 +8,8 @@ installed local Ollama model. It acquires no model, credentials, or paid service
 From the repository root:
 
 ```bash
-uv run python projects/templates/template_search_project/scripts/_run_unpaid_acceptance.py --mode core
-uv run python projects/templates/template_search_project/scripts/_run_unpaid_acceptance.py \
+uv run python scripts/_run_unpaid_acceptance.py --mode core
+uv run python scripts/_run_unpaid_acceptance.py \
   --mode live --model llama3.2:1b --endpoint http://127.0.0.1:11434 \
   --output-dir output/.pipeline/literature_acceptance/a-fresh-run
 ```

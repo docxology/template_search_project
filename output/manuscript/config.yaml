@@ -1,12 +1,12 @@
 # template_search_project — configuration
 # All knobs the literature pipeline reads. Parsed by
-# `projects/templates/template_search_project/src/config.py::load_project_config`,
+# `src/template_search_project/publish/config.py::load_project_config`,
 # which uses `yaml.safe_load` directly.
 
 paper:
   title: "Reproducible Literature Synthesis with infrastructure/search and infrastructure/reference"
   subtitle: "A configurable pipeline from query → references.bib → LLM-driven reading report"
-  version: "0.1"
+  version: "0.2.0"
   date: ""
 
 authors:
@@ -17,6 +17,10 @@ authors:
     corresponding: true
 
 publication:
+  release_status: "unreleased"
+  intended_version: "0.2.0"
+  platform_version: "5.3.0"
+  last_published_version: "0.1"
   doi: "10.5281/zenodo.21298894"
   doi_status: "DOI published"
   journal: ""
@@ -67,7 +71,7 @@ report:
   include_corpus_synthesis: true
 
 # Search-project settings belong under the shared schema's project-owned
-# passthrough namespace. The loader still accepts legacy root keys for forks.
+# passthrough namespace; the loader requires these settings here.
 project_config:
   search:
     query: "reproducible research optimization"
@@ -83,34 +87,35 @@ project_config:
     cache_ttl_seconds: null
 
   enrichment:
-    fetch_abstracts: true
+    # Network-backed enrichment is opt-in; the bundled local corpus already
+    # carries deterministic fixture metadata.
+    fetch_abstracts: false
     fetch_fulltext: false
     abstract_cache_dir: "output/cache/abs"
     fulltext_cache_dir: "output/cache/pdf"
     # 400k chars (~100k tokens) fits inside gemma3:4b's 131k-token window.
     max_fulltext_chars: 400000
 
-  references_path: "manuscript/references.bib"
+  references_path: "output/bibliography/references.bib"
 
-  # Multi-keyword deep-search mode. Network and local-LLM work is explicit;
+  # Multi-keyword deep-search mode is disabled by default. Enable it only
+  # after selecting a provenance-backed source and, separately, any LLM.
   # Paperclip stays absent unless PAPERCLIP_API_KEY is configured.
   deep_search:
-    enabled: true
+    enabled: false
     keywords:
       - "convex optimization"
       - "stochastic gradient descent"
       - "reproducible research"
     max_results_per_keyword: 100
-    sources:
-      - "arxiv"
-      - "crossref"
+    sources: []
     year_min: null
     year_max: null
     crossref_mailto: "you@example.org"
-    fetch_abstracts: true
-    fetch_fulltext: true
+    fetch_abstracts: false
+    fetch_fulltext: false
     max_fulltext_chars: 400000
-    llm_per_paper: true
+    llm_per_paper: false
     llm_model: "gemma3:4b"
     llm_seed: 42
     llm_temperature: 0.0
@@ -119,4 +124,14 @@ project_config:
     fulltext_cache_dir: "output/cache/pdf"
     search_cache_dir: "output/search/cache"
     write_unified_bibtex: true
-    unified_bibtex_path: "manuscript/references_deep.bib"
+    unified_bibtex_path: "output/bibliography/references_deep.bib"
+
+# Default core producers use the local corpus. Deep search and composition
+# remain explicit opt-in commands and never replay historical output by discovery.
+analysis:
+  scripts:
+    - run_search_pipeline.py
+    - y_generate_search_figures.py
+    - z_generate_manuscript_variables.py
+    - zz_generate_review_report.py
+    - zzz_build_dashboard.py

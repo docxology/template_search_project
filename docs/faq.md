@@ -28,7 +28,7 @@ and the audited unpaid acceptance receipt.
 ### Where are the test and coverage requirements?
 
 The project declares a 90% own-source coverage gate in `pyproject.toml`. Measured
-repository snapshots live in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md).
+repository snapshots live in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/main/docs/_generated/COUNTS.md).
 Run the isolated project suite for current evidence; a stored count is not a new run.
 
 ### How are scripts tested?

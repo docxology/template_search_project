@@ -7,7 +7,7 @@ To repeat a computation, a reader needs the inputs as well as the code [@peng201
 Use two clean copies of the same revision with the recorded dependencies. From the repository root in each copy, run the standard search.
 
 ```sh
-uv run python projects/templates/template_search_project/scripts/run_search_pipeline.py
+uv run python scripts/run_search_pipeline.py
 ```
 
 Compare the selected identifiers in `output/search/results.json`, then the citation keys and fields in `output/bibliography/references.bib`. If the records agree but a chart differs, check the plotting environment. [@tbl:determinism] lists the inputs to check at each step.

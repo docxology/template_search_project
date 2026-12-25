@@ -9,9 +9,9 @@ report and a unified BibTeX file.
 
 Usage:
 
-    uv run python projects/templates/template_search_project/scripts/run_deep_search.py
-    uv run python projects/templates/template_search_project/scripts/run_deep_search.py --no-llm
-    uv run python projects/templates/template_search_project/scripts/run_deep_search.py --keyword "convex optimization"
+    python scripts/run_deep_search.py
+    python scripts/run_deep_search.py --no-llm
+    python scripts/run_deep_search.py --keyword "convex optimization"
 
 All config-override resolution, the LLM callable build, the deep-search
 call, artifact printing, and the run-summary write live in

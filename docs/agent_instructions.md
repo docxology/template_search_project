@@ -28,13 +28,13 @@ For navigation, [`README.md`](README.md) lists every doc by audience.
 
 ## Rule 2: Coverage Gate — 90% Floor on `src/`
 
-Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md); the declared floor is 90 percent branch coverage of the complete own-source surface. Earlier snapshots do not establish a current pass.
+Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/main/docs/_generated/COUNTS.md); the declared floor is 90 percent branch coverage of the complete own-source surface. Earlier snapshots do not establish a current pass.
 
 Before modifying any file in `src/`, count the tests that exercise it. After modifying, run:
 
 ```bash
-uv run pytest projects/templates/template_search_project/tests/ \
-    --cov=projects/templates/template_search_project/src \
+uv run pytest tests/ \
+    --cov=src \
     --cov-fail-under=90 \
     --cov-report=term-missing \
     -q
@@ -46,7 +46,7 @@ Report the actual executed selection and measured coverage. Do not omit source o
 
 ## Rule 3: The Declared Layer Boundary
 
-[`../manuscript/layer_contract.yaml`](../manuscript/layer_contract.yaml) names
+[`manuscript/layer_contract.yaml`](manuscript/layer_contract.yaml) names
 exact project adapters permitted to import generic platform APIs. Search
 orchestration delegates retrieval and enrichment to `infrastructure.search`;
 publication adapters use mature confined I/O, bibliography, and source-custody
@@ -73,7 +73,7 @@ Our pipeline uses standard literature-search APIs and produces a citation list.
 `infrastructure.search.literature.LiteratureClient.search` against the backends
 listed in `project_config.search.sources`, then writes BibTeX entries via
 `infrastructure.reference.citation.paper_to_bibentry` to
-`projects/templates/template_search_project/output/bibliography/references.bib`.
+`output/bibliography/references.bib`.
 ```
 
 **BAD**:
@@ -163,7 +163,7 @@ offline and cost-free. Precedence for live agents:
    → `run` with wallet pricing; requires `MONID_API_KEY`.
 
 Compare direct-provider list prices in
-[`infrastructure/search/monid/PRICING.md`](../../../../infrastructure/search/monid/PRICING.md).
-Skill routing: [`infrastructure/search/monid/SKILL.md`](../../../../infrastructure/search/monid/SKILL.md).
+[`infrastructure/search/monid/PRICING.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/PRICING.md).
+Skill routing: [`infrastructure/search/monid/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/SKILL.md).
 Do not add Monid to default CI or project scripts without an explicit opt-in
 budget gate.

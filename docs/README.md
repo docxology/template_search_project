@@ -1,6 +1,6 @@
 # template_search_project/docs
 
-Human-facing notes and AI-agent rulebook for this exemplar. For shared literature-search references, see the repo hub [`docs/modules/literature-search-and-references.md`](../../../../docs/modules/literature-search-and-references.md) and [`docs/guides/literature-workflow-guide.md`](../../../../docs/guides/literature-workflow-guide.md).
+Human-facing notes and AI-agent rulebook for this exemplar. For shared literature-search references, see the template hub [`docs/modules/literature-search-and-references.md`](https://github.com/docxology/template/blob/main/docs/modules/literature-search-and-references.md) and [`docs/guides/literature-workflow-guide.md`](https://github.com/docxology/template/blob/main/docs/guides/literature-workflow-guide.md).
 
 ## Quick Index
 

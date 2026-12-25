@@ -10,13 +10,11 @@ review:
     - .
     description: 'Strict source-markdown gate: undefined citations, malformed markers'
   - name: markdown_links
-    enabled: false
-    infra_module: infrastructure.validation.cli
-    command: links
-    args:
-    - --repo-root
-    - .
-    description: Validate all internal markdown links resolve
+    enabled: true
+    stage_type: custom
+    module: template_search_project.analysis.analysis
+    function: validate_markdown_links
+    description: Validate internal markdown links (documented output/ figure allowlist)
   - name: bibtex_validation
     enabled: true
     infra_module: infrastructure.reference.citation.cli
@@ -44,6 +42,12 @@ review:
     args:
     - output/
     description: Verify output artifacts are present and non-corrupt
+  - name: output_freshness
+    enabled: true
+    stage_type: custom
+    module: template_search_project.analysis.analysis
+    function: check_output_freshness
+    description: Regenerate deterministic outputs and fail on committed output drift
   - name: test_suite_health
     enabled: false
     stage_type: custom

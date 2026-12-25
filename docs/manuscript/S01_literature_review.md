@@ -2,7 +2,7 @@
 
 # Supplemental S1. Checking a search result {#sec:supplemental_s1}
 
-A repeated title can hide two different publications. Consider the first two entries for each keyword in the [archived search tables](https://github.com/docxology/template/blob/main/projects/templates/template_search_project/docs/deep_search_snapshot.md). We use the recorded order so the selection can be repeated without rerunning a search.
+A repeated title can hide two different publications. Consider the first two entries for each keyword in the [archived search tables](https://github.com/docxology/template_search_project/blob/main/docs/deep_search_snapshot.md). We use the recorded order so the selection can be repeated without rerunning a search.
 
 ## Which records belong together?
 
@@ -14,4 +14,4 @@ A repeated title can hide two different publications. Consider the first two ent
 
 ## Repeat the check
 
-Look up the two Gandrud entries in the [curated bibliography](https://github.com/docxology/template/blob/main/projects/templates/template_search_project/manuscript/references_deep.bib). Compare the year and ISBN fields, then follow the DOI links in the archived tables. Record which edition supplied the passage you intend to cite. The keyword search found both records. Choosing the edition requires checking the source.
+Look up the two Gandrud entries in the [curated bibliography](https://github.com/docxology/template_search_project/blob/main/docs/manuscript/references_deep.bib). Compare the year and ISBN fields, then follow the DOI links in the archived tables. Record which edition supplied the passage you intend to cite. The keyword search found both records. Choosing the edition requires checking the source.

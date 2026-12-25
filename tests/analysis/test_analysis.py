@@ -13,6 +13,7 @@ from template_search_project.analysis import (
     check_determinism_artifacts,
     run_project_tests,
     validate_bibliography_completeness,
+    validate_markdown_links,
     validate_variables_resolved,
 )
 
@@ -483,6 +484,32 @@ def test_analysis_cli_bibliography_completeness(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert payload["status"] == "passed"
+
+
+def test_validate_markdown_links_allowlists_generated_output(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "target.md").write_text("# Target\n", encoding="utf-8")
+    (tmp_path / "output" / "figures").mkdir(parents=True)
+    (tmp_path / "output" / "figures" / "plot.png").write_bytes(b"png")
+    (docs / "index.md").write_text(
+        "See [target](target.md) and ![plot](../output/figures/plot.png).\n",
+        encoding="utf-8",
+    )
+
+    result = validate_markdown_links(tmp_path)
+    assert result.status == "passed"
+    assert result.details["allowlisted_output_links"] == 1
+
+
+def test_validate_markdown_links_fails_on_missing_target(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "index.md").write_text("See [missing](missing.md).\n", encoding="utf-8")
+
+    result = validate_markdown_links(tmp_path)
+    assert result.status == "failed"
+    assert result.details["broken"][0]["target"] == "missing.md"
 
 
 def test_analysis_cli_variables_resolved(tmp_path: Path) -> None:

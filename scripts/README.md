@@ -1,6 +1,6 @@
 # scripts/
 
-The default core analysis list is declared in `manuscript/config.yaml`, in this order:
+The default core analysis list is declared in `docs/manuscript/config.yaml`, in this order:
 
 1. [run_search_pipeline.py](run_search_pipeline.py) — configured single-query local search, corpus and generated bibliography
 2. [y_generate_search_figures.py](y_generate_search_figures.py) — numerical coverage figures
@@ -16,3 +16,8 @@ direct authoring command. Audited unpaid live acceptance uses the separate
 `_run_unpaid_acceptance.py --mode live` entry point.
 
 [review](review) reads `review_config.yaml`. Details: [AGENTS.md](AGENTS.md).
+
+[check_output_freshness.py](check_output_freshness.py) compares committed
+deterministic artifacts with a fresh offline run, and
+[record_rendered_provenance.py](record_rendered_provenance.py) writes
+`output/reports/rendered_provenance.json`.

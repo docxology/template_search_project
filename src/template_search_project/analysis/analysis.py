@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -281,6 +282,103 @@ def audit_infrastructure_imports(project_root: Path) -> StageResult:
     )
 
 
+def validate_markdown_links(project_root: Path) -> StageResult:
+    """Validate internal markdown links with a documented output/ allowlist.
+
+    The platform link scanner excludes ``output/`` from its file inventory,
+    so render-time figure references such as
+    ``../../output/figures/score_distribution.png`` are reported as broken
+    even though the generated assets exist. Those references are intentional
+    (the renderer rewrites them to ``../figures/`` at build time), so allow
+    only links resolving inside ``output/`` while still failing on every other
+    unresolved local link.
+    """
+    import contextlib
+    import io
+    import logging
+
+    from infrastructure.validation.integrity.link_validator import LinkValidator
+    from infrastructure.validation.paths import resolve_markdown_target
+
+    root = Path(project_root).resolve()
+    output_root = (root / "output").resolve()
+    validator = LinkValidator(root)
+    # The platform validator logs one line per scanned file through a handler
+    # bound to the original stdout; silence it so the stage stdout stays JSON.
+    link_logger = logging.getLogger("infrastructure.validation.integrity.link_validator")
+    previous_level = link_logger.level
+    link_logger.setLevel(logging.ERROR)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            results = validator.validate_all_markdown_files()
+    finally:
+        link_logger.setLevel(previous_level)
+
+    broken: list[dict[str, str]] = []
+    allowlisted: list[dict[str, str]] = []
+    for relative_file, file_results in results.items():
+        for entry in file_results["broken"]:
+            target = entry.get("target", "")
+            resolved = resolve_markdown_target(target, root / relative_file, root)
+            candidate = resolved.resolved.resolve() if resolved.resolved is not None else None
+            if candidate is not None and candidate.is_relative_to(output_root):
+                allowlisted.append(entry)
+            else:
+                broken.append(entry)
+
+    if broken:
+        return StageResult(
+            name="markdown_links",
+            status="failed",
+            message=f"{len(broken)} unresolved internal markdown link(s)",
+            details={"broken": broken[:50], "allowlisted_output_links": len(allowlisted)},
+            exit_code=1,
+        )
+
+    return StageResult(
+        name="markdown_links",
+        status="passed",
+        message=(
+            "All internal markdown links resolve"
+            f" ({len(allowlisted)} generated output/ link(s) allowlisted)"
+        ),
+        details={"allowlisted_output_links": len(allowlisted)},
+        exit_code=0,
+    )
+
+
+def check_output_freshness(project_root: Path) -> StageResult:
+    """Regenerate deterministic outputs in a temp root and compare with committed."""
+    from template_search_project.analysis.output_freshness import check_output_freshness as compare
+
+    try:
+        result = compare(project_root)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return StageResult(
+            name="output_freshness",
+            status="error",
+            message=f"could not regenerate deterministic outputs: {exc}",
+            exit_code=2,
+        )
+
+    if result.drifted:
+        return StageResult(
+            name="output_freshness",
+            status="failed",
+            message=f"{len(result.drifted)} stale committed output artifact(s)",
+            details={"drifted": result.drifted, "checked": len(result.checked)},
+            exit_code=1,
+        )
+
+    return StageResult(
+        name="output_freshness",
+        status="passed",
+        message=f"Committed output matches a fresh offline run ({len(result.checked)} artifacts)",
+        details={"checked": len(result.checked)},
+        exit_code=0,
+    )
+
+
 def check_determinism_artifacts(project_root: Path) -> StageResult:
     """
     Verify that the output/ directory contains determinism-enabling artifacts:
@@ -444,8 +542,10 @@ __all__ = [
     "_extract_citation_keys",
     "validate_bibliography_completeness",
     "validate_variables_resolved",
+    "validate_markdown_links",
     "audit_infrastructure_imports",
     "check_determinism_artifacts",
+    "check_output_freshness",
     "run_project_tests",
 ]
 
@@ -453,8 +553,10 @@ __all__ = [
 REVIEW_STAGE_FUNCTIONS: dict[str, Callable[[Path], StageResult]] = {
     "bibliography_completeness": validate_bibliography_completeness,
     "variables_resolved": validate_variables_resolved,
+    "markdown_links": validate_markdown_links,
     "infrastructure_usage": audit_infrastructure_imports,
     "determinism_check": check_determinism_artifacts,
+    "output_freshness": check_output_freshness,
     "test_suite_health": run_project_tests,
 }
 

@@ -2,7 +2,7 @@
 
 This document defines the syntax conventions for documentation and manuscript content inside the `search_project` exemplar. Sections 1–5 are mandatory constraints; sections 6–8 are reference material for common operations.
 
-The canonical, repo-wide manuscript-semantics reference is [`docs/guides/manuscript-semantics.md`](../../../../docs/guides/manuscript-semantics.md). The project-local overlay is [`../manuscript/SYNTAX.md`](../manuscript/SYNTAX.md). This file ties them to agent-facing rules.
+The canonical, repo-wide manuscript-semantics reference is [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md). The project-local overlay is [`manuscript/SYNTAX.md`](manuscript/SYNTAX.md). This file ties them to agent-facing rules.
 
 ---
 
@@ -65,7 +65,7 @@ When specifying numeric results in the manuscript, use the `{{TOKEN_NAME}}` synt
 
 The live token list is defined by the fields of `ManuscriptVariables` in `src/template_search_project/publish/manuscript_variables.py`. Tokens are uppercase versions of the field name wrapped in double curly braces.
 
-**CONFIG_* — Derived from `manuscript/config.yaml`**
+**CONFIG_* — Derived from `docs/manuscript/config.yaml`**
 
 | Token | Source |
 |---|---|
@@ -105,9 +105,9 @@ The "not run" sentinel is intentional: a missing aggregate produces a discoverab
 3. Reference it in a manuscript `.md` file as `{{NEW_TOKEN}}` (the substitution lower-cases internally then uppercases the marker key, so the field name `new_token` becomes `{{NEW_TOKEN}}`).
 4. Run `scripts/z_generate_manuscript_variables.py` and verify the JSON contains the key:
    ```bash
-   uv run python projects/templates/template_search_project/scripts/z_generate_manuscript_variables.py
+   uv run python scripts/z_generate_manuscript_variables.py
    python -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['new_token'])" \
-       projects/templates/template_search_project/output/data/manuscript_variables.json
+       output/data/manuscript_variables.json
    ```
 
 ### Detecting Unresolved Tokens
@@ -115,7 +115,7 @@ The "not run" sentinel is intentional: a missing aggregate produces a discoverab
 If a token remains unresolved, the literal `{{TOKEN_NAME}}` will appear in the rendered PDF. Detect before rendering:
 
 ```bash
-grep -rn "{{[A-Z_]*}}" projects/templates/template_search_project/output/manuscript/ \
+grep -rn "{{[A-Z_]*}}" output/manuscript/ \
   && echo "UNRESOLVED TOKENS FOUND" || echo "All tokens resolved"
 ```
 
@@ -134,7 +134,7 @@ def example() -> bool:
 
 For shell commands:
 ```bash
-uv run pytest projects/templates/template_search_project/tests/ -q
+uv run pytest tests/ -q
 ```
 
 For YAML snippets:
@@ -144,7 +144,7 @@ project_config:
     sources: [local]
 ```
 
-For inline code referencing file paths, use single backticks: `projects/templates/template_search_project/src/template_search_project/pipeline/pipeline.py`.
+For inline code referencing file paths, use single backticks: `src/template_search_project/pipeline/pipeline.py`.
 
 ---
 
@@ -171,12 +171,12 @@ To add a figure that appears in `03_results.md`:
 
 1. Add a generator function in `src/template_search_project/publish/figures.py` following the existing pattern (write a PNG to `output/figures/` with a fixed filename).
 2. Register the generator in `scripts/y_generate_search_figures.py`.
-3. Add the Pandoc image reference in `03_results.md`:
+3. Add the Pandoc image reference in `docs/manuscript/03_results.md`:
    ```markdown
-   ![Caption text describing the figure.](../output/figures/new_figure.png){#fig:new_label}
+   ![Caption text describing the figure.](../../output/figures/new_figure.png){#fig:new_label}
    ```
 4. Reference in prose using Pandoc-crossref: `See [@fig:new_label].`
-5. Update [`../manuscript/SYNTAX.md`](../manuscript/SYNTAX.md) (figure label registry) and the matching table in this guide.
+5. Update [`manuscript/SYNTAX.md`](manuscript/SYNTAX.md) (figure label registry) and the matching table in this guide.
 6. Re-run the full pipeline to verify the figure appears in the PDF.
 
 ---
@@ -216,7 +216,7 @@ Validate keys before render:
 
 ```bash
 uv run python -m infrastructure.reference.citation.cli validate \
-    projects/templates/template_search_project/manuscript/references.bib --strict
+    docs/manuscript/references.bib --strict
 uv run python -m infrastructure.reference.citation.cli validate \
-    projects/templates/template_search_project/manuscript/references_deep.bib --strict
+    docs/manuscript/references_deep.bib --strict
 ```

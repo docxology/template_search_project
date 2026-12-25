@@ -50,10 +50,10 @@ Tests pass a deterministic local function. Runtime callers pass the adapter buil
 | `tests/search/test_search_invariants_and_dashboard.py` | `src/template_search_project/search/search_invariants.py` + dashboard payloads |
 | `tests/publish/test_readme_config_consistency.py` | Project README claims match live `manuscript/config.yaml` |
 
-Configuration: `projects/templates/template_search_project/pyproject.toml` (`fail_under = 90`).
-Conftest: `projects/templates/template_search_project/tests/conftest.py` (sets `MPLBACKEND=Agg`, adds `src/` to `sys.path`).
+Configuration: `pyproject.toml` (`fail_under = 90`).
+Conftest: `tests/conftest.py` (sets `MPLBACKEND=Agg`, adds `src/` to `sys.path`).
 
-Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](../../../../docs/_generated/COUNTS.md); actual whole-selection execution must still establish the declared 90 percent floor for current source.
+Live test count and coverage are tracked in [`docs/_generated/COUNTS.md`](https://github.com/docxology/template/blob/main/docs/_generated/COUNTS.md); actual whole-selection execution must still establish the declared 90 percent floor for current source.
 
 ## Three Pillars
 
@@ -83,8 +83,8 @@ current whole-selection acceptance.
 Run with full coverage report:
 
 ```bash
-uv run pytest projects/templates/template_search_project/tests/ \
-    --cov=projects/templates/template_search_project/src \
+uv run pytest tests/ \
+    --cov=src \
     --cov-report=term-missing \
     --cov-fail-under=90
 ```

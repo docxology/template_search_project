@@ -7,8 +7,8 @@ rendering tools before these commands, executed from the repository root.
 ## Verify current project behavior
 
 ```bash
-uv run --no-sync --offline pytest projects/templates/template_search_project/tests/ \
-  --cov=projects/templates/template_search_project/src --cov-branch \
+uv run --no-sync --offline pytest tests/ \
+  --cov=src --cov-branch \
   --cov-fail-under=90
 ```
 
@@ -18,8 +18,11 @@ guarantee a fresh pass.
 ## Run canonical core analysis
 
 ```bash
-uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
-  --project templates/template_search_project --mode core --stage analysis
+uv run --no-sync --offline python scripts/run_search_pipeline.py --no-llm
+uv run --no-sync --offline python scripts/y_generate_search_figures.py
+uv run --no-sync --offline python scripts/z_generate_manuscript_variables.py
+uv run --no-sync --offline python scripts/zz_generate_review_report.py
+uv run --no-sync --offline python scripts/zzz_build_dashboard.py
 ```
 
 The explicit allowlist runs search, figures, hydration, review report, and
@@ -31,12 +34,11 @@ Authored markdown/BibTeX remains unchanged.
 
 ## Render and validate
 
-```bash
-uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
-  --project templates/template_search_project --mode core --stage render_pdf
-uv run --no-sync --offline python scripts/runner/execute_pipeline.py \
-  --project templates/template_search_project --mode core --stage validate
-```
+The reproduction commands above are the standalone equivalent of the configured
+core analysis chain. Rendering to PDF requires Pandoc and LaTeX and is driven by
+the platform renderer; run it from the project root with the prepared
+`output/manuscript/` tree. The standalone checkout offers the same configured
+scripts without a monorepo runner:
 
 Canonical execution uses the nominated candidate's measured epoch and selected
 renderer with actual artifact receipts. Installed tools are required; dependency

@@ -4,7 +4,7 @@ This supplemental section documents the data structures and on-disk artifacts th
 
 ## Data structures
 
-The Mermaid class diagram in this subsection shows the high-level record relationships through the pipeline. Field-level details are documented in `infrastructure/search/literature/models.py` ([source on GitHub](https://github.com/docxology/template/tree/main/infrastructure/search/literature)) and `src/pipeline/pipeline.py` ([source on GitHub](https://github.com/docxology/template/tree/main/projects/templates/template_search_project/src)).
+The Mermaid class diagram in this subsection shows the high-level record relationships through the pipeline. Field-level details are documented in `infrastructure/search/literature/models.py` ([source on GitHub](https://github.com/docxology/template/tree/main/infrastructure/search/literature)) and `src/template_search_project/pipeline/pipeline.py` ([source on GitHub](https://github.com/docxology/template_search_project/blob/main/src/template_search_project/pipeline/pipeline.py)).
 
 ```mermaid
 classDiagram
@@ -45,10 +45,10 @@ The project keeps committed input data in `data/`, regeneratable outputs in `out
 
 ```mermaid
 flowchart TB
-    P["projects/templates/template_search_project/"]
+    P["<repo-root>/"]
     P --> DAT["data/<br/>committed"]
     P --> OUT["output/<br/>generated files"]
-    P --> MAN["manuscript/"]
+    P --> MAN["docs/manuscript/"]
 
     DAT --> CORP_IN[corpus.json<br/>bundled offline corpus<br/>CI-safe default]
 
