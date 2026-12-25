@@ -30,6 +30,23 @@ def test_compare_output_trees_reports_drift_and_missing(tmp_path: Path) -> None:
     assert "output/manuscript/00_abstract.md" in result.checked
 
 
+def test_compare_output_trees_allows_platform_dependent_png_bytes(tmp_path: Path) -> None:
+    committed = tmp_path / "committed"
+    fresh = tmp_path / "fresh"
+    (committed / "output" / "figures").mkdir(parents=True)
+    (fresh / "output" / "figures").mkdir(parents=True)
+    (committed / "output" / "figures" / "papers_per_source.png").write_bytes(b"macos")
+    (fresh / "output" / "figures" / "papers_per_source.png").write_bytes(b"linux")
+
+    result = compare_output_trees(committed, fresh)
+    assert result.fresh is True
+    assert result.checked == ["output/figures/papers_per_source.png"]
+
+    (fresh / "output" / "figures" / "papers_per_source.png").unlink()
+    missing = compare_output_trees(committed, fresh)
+    assert missing.drifted == ["output/figures/papers_per_source.png"]
+
+
 def test_check_output_freshness_runs_producers_in_temp_project(tmp_path: Path) -> None:
     root = tmp_path / "project"
     _write(root / "docs" / "manuscript" / "config.yaml", "paper:\n  title: test\n")

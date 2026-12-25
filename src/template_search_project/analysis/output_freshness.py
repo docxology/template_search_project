@@ -22,12 +22,17 @@ DETERMINISTIC_FILES: tuple[str, ...] = (
     "output/corpus.json",
     "output/data/manuscript_variables.json",
     "output/figures/figure_registry.json",
-    "output/figures/papers_per_source.png",
-    "output/figures/year_histogram.png",
-    "output/figures/score_distribution.png",
     "output/reading_report.md",
     "output/run_summary.json",
     "output/search/results.json",
+)
+
+#: Generated images whose raster bytes depend on the platform's matplotlib and
+#: freetype build; check presence rather than byte equality.
+PLATFORM_DEPENDENT_FILES: tuple[str, ...] = (
+    "output/figures/papers_per_source.png",
+    "output/figures/score_distribution.png",
+    "output/figures/year_histogram.png",
 )
 
 #: Deterministic produced directories that must match a fresh offline run.
@@ -49,7 +54,7 @@ class OutputFreshnessResult:
 
 def _artifact_files(root: Path) -> set[str]:
     files: set[str] = set()
-    for relative in DETERMINISTIC_FILES:
+    for relative in (*DETERMINISTIC_FILES, *PLATFORM_DEPENDENT_FILES):
         if (root / relative).is_file():
             files.add(relative)
     for directory in DETERMINISTIC_DIRS:
@@ -70,7 +75,12 @@ def compare_output_trees(committed: Path, fresh: Path) -> OutputFreshnessResult:
     for relative in checked:
         left = committed / relative
         right = fresh / relative
-        if not left.is_file() or not right.is_file() or left.read_bytes() != right.read_bytes():
+        if not left.is_file() or not right.is_file():
+            drifted.append(relative)
+        elif relative in PLATFORM_DEPENDENT_FILES:
+            # Raster bytes are platform-dependent; presence is sufficient.
+            continue
+        elif left.read_bytes() != right.read_bytes():
             drifted.append(relative)
     return OutputFreshnessResult(drifted=drifted, checked=checked)
 
@@ -106,6 +116,7 @@ def check_output_freshness(project_root: Path, *, timeout: float = 300.0) -> Out
 __all__ = [
     "DETERMINISTIC_DIRS",
     "DETERMINISTIC_FILES",
+    "PLATFORM_DEPENDENT_FILES",
     "OutputFreshnessResult",
     "check_output_freshness",
     "compare_output_trees",
