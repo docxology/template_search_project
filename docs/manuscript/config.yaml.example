@@ -1,32 +1,34 @@
-# template_search_project — configuration TEMPLATE
-#
-# Copy this file to `config.yaml` and customize for your literature-search
-# project. The bundled `config.yaml` ships with a real, descriptive title and
-# offline/CI-safe defaults (local corpus only) so the exemplar renders
-# deterministically with no network. This example shows the placeholder
-# fields you should replace when forking the project for your own manuscript.
-#
-# Release workflow (Zenodo + GitHub): see docs/guides/publishing-guide.md and
-# docs/guides/zenodo-doi-strategy.md for the split concept/version DOI layout.
+# template_search_project — configuration
+# All knobs the literature pipeline reads. Parsed by
+# `src/template_search_project/publish/config.py::load_project_config`,
+# which uses `yaml.safe_load` directly.
 
 paper:
-  title: "Your Manuscript Title"
-  subtitle: "Optional Subtitle"
-  version: "1.0"   # Zenodo version field; GitHub release body version line
-  # date: "2026-05-27"  # Optional; Zenodo publication_date (overrides publication.year)
+  title: "Reproducible Literature Synthesis with infrastructure/search and infrastructure/reference"
+  subtitle: "A configurable pipeline from query → references.bib → LLM-driven reading report"
+  version: "0.2.0"
+  date: ""
 
 authors:
-  - name: "Your Name"
-    orcid: "0000-0000-0000-0000"   # Zenodo creator ORCID — placeholder values are omitted at deposit
-    email: "you@example.org"
-    affiliation: "Your Institution"
+  - name: "Daniel Ari Friedman"
+    orcid: "0000-0001-6232-9096"
+    email: "daniel@activeinference.institute"
+    affiliation: "Active Inference Institute"
     corresponding: true
 
 publication:
-  doi: ""
+  release_status: "unreleased"
+  intended_version: "0.2.0"
+  platform_version: "5.3.0"
+  last_published_version: "0.1"
+  doi: "10.5281/zenodo.21298894"
+  doi_status: "DOI published"
   journal: ""
   year: "2026"
-  github_repository: "your-org/your-repo"
+  github_repository: "docxology/template_search_project"
+  repository_url: "https://github.com/docxology/template_search_project"
+  version_doi: "10.5281/zenodo.21298895"
+  version_record: "https://zenodo.org/records/21298895"
 
 keywords:
   - "literature search"
@@ -68,9 +70,11 @@ report:
   include_per_paper: true
   include_corpus_synthesis: true
 
+# Search-project settings belong under the shared schema's project-owned
+# passthrough namespace; the loader requires these settings here.
 project_config:
   search:
-    query: "your topic here"
+    query: "reproducible research optimization"
     max_results: 100
     year_min: null
     year_max: null
@@ -83,20 +87,26 @@ project_config:
     cache_ttl_seconds: null
 
   enrichment:
-    # Network-backed enrichment is opt-in; enable only with a provenance plan.
+    # Network-backed enrichment is opt-in; the bundled local corpus already
+    # carries deterministic fixture metadata.
     fetch_abstracts: false
     fetch_fulltext: false
     abstract_cache_dir: "output/cache/abs"
     fulltext_cache_dir: "output/cache/pdf"
+    # 400k chars (~100k tokens) fits inside gemma3:4b's 131k-token window.
     max_fulltext_chars: 400000
 
   references_path: "output/bibliography/references.bib"
 
+  # Multi-keyword deep-search mode is disabled by default. Enable it only
+  # after selecting a provenance-backed source and, separately, any LLM.
+  # Paperclip stays absent unless PAPERCLIP_API_KEY is configured.
   deep_search:
     enabled: false
     keywords:
-      - "your first keyword"
-      - "your second keyword"
+      - "convex optimization"
+      - "stochastic gradient descent"
+      - "reproducible research"
     max_results_per_keyword: 100
     sources: []
     year_min: null
@@ -125,3 +135,12 @@ analysis:
     - z_generate_manuscript_variables.py
     - zz_generate_review_report.py
     - zzz_build_dashboard.py
+
+files:
+  - 01_introduction.md
+  - 02_methodology.md
+  - 04_conclusion.md
+  - 05_pipeline_internals.md
+  - 06_reproducibility.md
+  - 99_references.md
+  - S01_literature_review.md
