@@ -135,3 +135,12 @@ analysis:
     - z_generate_manuscript_variables.py
     - zz_generate_review_report.py
     - zzz_build_dashboard.py
+
+files:
+  - 01_introduction.md
+  - 02_methodology.md
+  - 04_conclusion.md
+  - 05_pipeline_internals.md
+  - 06_reproducibility.md
+  - 99_references.md
+  - S01_literature_review.md

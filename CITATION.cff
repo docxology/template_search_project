@@ -17,4 +17,4 @@ message: If you use this software, please cite it using the metadata from this f
 repository-code: https://github.com/docxology/template_search_project
 title: Reproducible Literature Synthesis with infrastructure/search and infrastructure/reference
 type: software
-version: '0.1'
+version: 0.2.0

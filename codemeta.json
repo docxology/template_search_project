@@ -14,7 +14,7 @@
     }
   ],
   "codeRepository": "https://github.com/docxology/template_search_project",
-  "dateModified": "2026-07-10",
+  "dateModified": "2026-12-26",
   "identifier": "10.5281/zenodo.21298894",
   "keywords": [
     "literature search",
@@ -25,5 +25,6 @@
   ],
   "license": "https://spdx.org/licenses/MIT",
   "name": "Reproducible Literature Synthesis with infrastructure/search and infrastructure/reference",
-  "version": "0.1"
+  "version": "0.2.0",
+  "description": "A configurable, reproducible literature-search → BibTeX → LLM-synthesis pipeline built on infrastructure/search, infrastructure/reference, and infrastructure/llm."
 }
