@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from template_search_project.publish.dashboard import load_papers
 from template_search_project.search.search_invariants import (
     InvariantResult,
     all_invariants,
@@ -70,19 +72,21 @@ def papers():
 def aggregate():
     """Real aggregate when present, synthesised one otherwise.
 
-    A deep-search aggregate has the shape produced by
-    ``src.deep_search.run_deep_search``:
-    ``{"keywords": [...], "unique_papers": [...], "citation_keys": {...}}``.
+    Load the actual sibling keyword files when available.
     When stage 4 of the pipeline hasn't run, we synthesise one from the
     bundled corpus so invariant tests still cover ``keyword_invariants``
     and the ``all_invariants`` aggregate path.
     """
     if AGGREGATE.exists():
-        return json.loads(AGGREGATE.read_text())
+        _, loaded = load_papers(argparse.Namespace(corpus=BUNDLED_CORPUS, aggregate=AGGREGATE))
+        assert loaded is not None
+        return loaded
     raw = json.loads(BUNDLED_CORPUS.read_text())
     papers = raw["papers"] if isinstance(raw, dict) and "papers" in raw else raw
     return {
         "keywords": ["bundled-corpus"],
+        "keyword_counts": {"bundled-corpus": len(papers)},
+        "keyword_union_ids": [p["id"] for p in papers],
         "unique_papers": papers,
         "citation_keys": {p["id"]: p["id"] for p in papers},
     }
@@ -170,20 +174,37 @@ class TestKeywordInvariants:
         for inv in keyword_invariants(aggregate, min_per_keyword=aggregate_min_per_keyword):
             assert _evaluate(inv), inv.description
 
-    def test_low_coverage_caught(self):
-        # Negative control: two requested keywords but only one unique
-        # paper in the aggregate — average papers-per-keyword (0.5) falls
-        # below a floor of 5, so the coverage invariant must fail. See
-        # docs/rules/memory_and_decision_records.md: every verifier-like
-        # gate needs at least one negative-control test.
+    def test_empty_keyword_fails_despite_sufficient_average(self):
         aggregate = {
-            "keywords": ["convex optimization", "stochastic gradient descent"],
-            "unique_papers": [{"id": "x", "title": "T"}],
-            "citation_keys": {"x": "X2024"},
+            "keywords": ["first", "empty"],
+            "unique_papers": [{"id": "x"}, {"id": "y"}],
+            "keyword_counts": {"first": 2, "empty": 0},
+            "keyword_union_ids": ["x", "y"],
         }
-        invs = keyword_invariants(aggregate, min_per_keyword=5)
-        floor = next(i for i in invs if i.name == "unique_papers_min_per_keyword")
-        assert not _evaluate(floor)
+        checks = {i.name: i for i in keyword_invariants(aggregate, min_per_keyword=1)}
+        assert not _evaluate(checks["unique_papers_min_per_keyword"])
+        assert _evaluate(checks["unique_papers_match_keyword_union"])
+
+    def test_overlap_counts_for_each_keyword_but_only_once_in_the_union(self):
+        aggregate = {
+            "keywords": ["a", "b"],
+            "unique_papers": [{"id": "shared"}],
+            "keyword_counts": {"a": 1, "b": 1},
+            "keyword_union_ids": ["shared"],
+        }
+        assert all(_evaluate(i) for i in keyword_invariants(aggregate))
+        checks = {i.name: i for i in keyword_invariants(aggregate, min_per_keyword=2)}
+        assert not _evaluate(checks["unique_papers_min_per_keyword"])
+        for invalid in (["other"], ["shared", "shared"], ["shared", "extra"]):
+            altered = dict(aggregate, unique_papers=[{"id": pid} for pid in invalid])
+            checks = {i.name: i for i in keyword_invariants(altered)}
+            assert not _evaluate(checks["unique_papers_match_keyword_union"])
+
+    def test_bare_aggregate_cannot_certify_keyword_coverage(self):
+        aggregate = {"keywords": ["a"], "unique_papers": [{"id": "x"}]}
+        checks = {i.name: i for i in keyword_invariants(aggregate)}
+        assert not _evaluate(checks["unique_papers_min_per_keyword"])
+        assert not _evaluate(checks["unique_papers_match_keyword_union"])
 
 
 class TestRetrievalContracts:

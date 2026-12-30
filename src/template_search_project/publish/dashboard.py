@@ -14,20 +14,48 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from infrastructure.core.files.secure_write import read_bytes_confined
 from infrastructure.reporting.interactive_dashboard import (
     InteractiveDashboard,
     Invariant,
     Panel,
 )
+from infrastructure.search.literature import Paper, merge_papers
 
+from template_search_project.search.deep_search import keyword_slugs
 from template_search_project.search.search_invariants import InvariantResult, all_invariants
+
+
+def _keyword_evidence(directory: Path, keywords: list[str]) -> tuple[dict[str, int], list[str]]:
+    """Read only the requested keyword files and replay the producer's cross-keyword merge."""
+    counts: dict[str, int] = {}
+    papers: list[Paper] = []
+    for keyword, slug in keyword_slugs(keywords):
+        try:
+            record = json.loads(read_bytes_confined(directory, directory / slug / "papers.json"))
+            if not isinstance(record, dict) or record.get("keyword") != keyword:
+                continue
+            rows = record.get("papers")
+            if not isinstance(rows, list) or any(
+                not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip()
+                for row in rows
+            ):
+                continue
+            group = [Paper.from_dict(row) for row in rows]
+        except (OSError, ValueError, KeyError, TypeError):
+            # An unreadable result is missing evidence, even with a configured floor of zero.
+            continue
+        counts[keyword] = len({paper.id for paper in group})
+        papers.extend(group)
+    return counts, [paper.id for paper in merge_papers(papers)]
 
 
 def load_papers(args: argparse.Namespace) -> tuple[list[dict], dict | None]:
     """Load the corpus JSON at ``args.corpus`` (accepting either a bare
     list of paper dicts or a ``{"papers": [...]}`` wrapper), and load the
     deep-search aggregate JSON at ``args.aggregate`` when it exists and
-    actually contains a ``unique_papers`` key.
+    actually contains a ``unique_papers`` key. Derive keyword counts and union
+    IDs from sibling results, ignoring any such claims in the input JSON.
 
     Returns ``(papers, aggregate)`` where ``aggregate`` is ``None`` when
     no valid aggregate file was found.
@@ -37,7 +65,13 @@ def load_papers(args: argparse.Namespace) -> tuple[list[dict], dict | None]:
     aggregate = None
     if args.aggregate is not None and args.aggregate.exists():
         agg = json.loads(args.aggregate.read_text())
-        if "unique_papers" in agg:
+        if isinstance(agg, dict) and "unique_papers" in agg:
+            keywords = agg.get("keywords")
+            if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
+                keywords = []
+            agg["keyword_counts"], agg["keyword_union_ids"] = _keyword_evidence(
+                args.aggregate.absolute().parent, keywords
+            )
             aggregate = agg
     return papers, aggregate
 
@@ -277,22 +311,20 @@ def build_dashboard(
         )
     )
 
-    if payload["keywords"]:
+    if payload["keywords"] and aggregate is not None:
+        counts = aggregate.get("keyword_counts", {})
         d.add_panel(
             Panel(
                 panel_id="keywords",
                 title="Search keywords",
-                description=(
-                    f"Deep-search ran on {len(payload['keywords'])} keywords; "
-                    f"unique papers across them: {payload['n_total']}."
-                ),
+                description="Distinct paper IDs per keyword. Gaps indicate missing or invalid keyword results.",
                 traces=[
                     {
                         "type": "bar",
                         "x": payload["keywords"],
-                        "y": [payload["n_total"] / max(len(payload["keywords"]), 1)] * len(payload["keywords"]),
+                        "y": [counts.get(keyword) for keyword in payload["keywords"]],
                         "marker": {"color": "#facc15"},
-                        "name": "avg unique / keyword",
+                        "name": "papers per keyword",
                     }
                 ],
                 layout={

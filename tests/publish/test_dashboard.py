@@ -132,7 +132,7 @@ def test_build_dashboard_panels_and_invariants(tmp_path: Path):
     panel_ids = {p.panel_id for p in dashboard.panels}
     assert {"year_distribution", "source_distribution", "venue_type", "coverage"} <= panel_ids
     # schema(2) + uniqueness(1) + coverage(3) + year(2) invariants; no
-    # aggregate here so keyword_invariants (3 more) are not added.
+    # aggregate here so keyword invariants are not added.
     assert len(dashboard.invariants) >= 8
 
 
@@ -145,3 +145,57 @@ def test_build_dashboard_keywords_panel_when_present(tmp_path: Path):
     dashboard = build_dashboard(args, payload, papers, aggregate, repo_root=REPO_ROOT)
     panel_ids = {p.panel_id for p in dashboard.panels}
     assert "keywords" in panel_ids
+
+
+def test_keyword_files_drive_dashboard_counts_and_union(tmp_path: Path):
+    corpus = _write_corpus(tmp_path)
+    rows = json.loads(corpus.read_text(encoding="utf-8"))[:2]
+    path = tmp_path / "aggregate.json"
+    path.write_text(
+        json.dumps(
+            {
+                "keywords": ["a b", "a-b"],
+                "unique_papers": rows,
+                "citation_keys": {"a": "first", "b": "second"},
+                "keyword_counts": {"a b": 100, "a-b": 100},
+                "keyword_union_ids": ["invented"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    args = _args(corpus=corpus, aggregate=path)
+    for slug, keyword, group in (("a_b", "a b", rows), ("a_b_2", "a-b", [])):
+        (tmp_path / slug).mkdir()
+        (tmp_path / slug / "papers.json").write_text(
+            json.dumps({"keyword": keyword, "papers": group}), encoding="utf-8"
+        )
+
+    papers, aggregate = load_papers(args)
+    assert aggregate is not None
+    assert aggregate["keyword_counts"] == {"a b": 2, "a-b": 0}
+    assert set(aggregate["keyword_union_ids"]) == {"a", "b"}
+    dashboard = build_dashboard(args, compute_payload(papers, aggregate), papers, aggregate, repo_root=REPO_ROOT)
+    panel = next(p for p in dashboard.panels if p.panel_id == "keywords")
+    assert panel.traces[0]["y"] == [2, 0]
+    checks = {i["name"]: i["passed"] for i in dashboard.evaluate_invariants()}
+    assert not checks["unique_papers_min_per_keyword"]
+    assert checks["unique_papers_match_keyword_union"]
+
+    second = tmp_path / "a_b_2/papers.json"
+    # The producer deduplicates across providers by DOI even if the local IDs differ.
+    alias = dict(rows[0], id="alternate-id")
+    second.write_text(json.dumps({"keyword": "a-b", "papers": [alias]}), encoding="utf-8")
+    _, aggregate = load_papers(args)
+    assert aggregate is not None and aggregate["keyword_counts"]["a-b"] == 1
+    assert len(aggregate["keyword_union_ids"]) == 2
+
+    args.min_per_keyword = 0
+    second.unlink()
+    for contents in (None, "{", '{"keyword": "a b", "papers": []}', '{"keyword": "a-b", "papers": [{}]}'):
+        if contents is not None:
+            second.write_text(contents, encoding="utf-8")
+        _, aggregate = load_papers(args)
+        assert aggregate is not None and "a-b" not in aggregate["keyword_counts"]
+        dashboard = build_dashboard(args, compute_payload(papers, aggregate), papers, aggregate, repo_root=REPO_ROOT)
+        checks = {i["name"]: i["passed"] for i in dashboard.evaluate_invariants()}
+        assert not checks["unique_papers_match_keyword_union"]

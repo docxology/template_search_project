@@ -508,6 +508,23 @@ class TestWritePerPaperNote:
 
 
 class TestWriteKeywordReport:
+    def test_blank_abstract_keeps_keyword_placeholder_and_next_paper(self, tmp_path: Path):
+        from infrastructure.search.literature import SearchResult
+
+        from template_search_project.search.deep_search import write_keyword_report
+
+        result = SearchResult(
+            query=SearchQuery(text="kw"),
+            papers=[
+                Paper(id="one", title="Blank", abstract=" \t\r\n\u2003"),
+                Paper(id="two", title="Present", abstract=" \n  First line\nsecond line"),
+            ],
+            per_source_counts={"local": 2},
+        )
+        path = write_keyword_report(tmp_path, KeywordResult(keyword="kw", slug="kw", search_result=result))
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert [line for line in lines if line.startswith("  > ")] == ["  > _(no abstract)_", "  > First line"]
+
     def test_errors_block_rendered(self, tmp_path: Path):
         """When SearchResult.errors is non-empty, the report includes a callout."""
         from infrastructure.search.literature import SearchResult, SearchQuery
@@ -833,6 +850,22 @@ class TestSlugDisambiguation:
         assert unique_slug("convex optimization", used) == "convex_optimization"
         assert unique_slug("convex-optimization", used) == "convex_optimization_2"
         assert unique_slug("Convex_Optimization", used) == "convex_optimization_3"
+
+    def test_ambiguous_paper_filenames_are_rejected_before_writes(self, tmp_path: Path):
+        corpus = tmp_path / "corpus.json"
+        corpus.write_text(
+            json.dumps(
+                [
+                    {"id": "a:b", "title": "Convex geometry", "authors": ["Alice"], "year": 2020},
+                    {"id": "a/b", "title": "Convex optimization", "authors": ["Bob"], "year": 2021},
+                ]
+            ),
+            encoding="utf-8",
+        )
+        config = _config(tmp_path, keywords=["convex"], llm_per_paper=False)
+        with pytest.raises(ValueError, match="Ambiguous per-paper note 'a_b[.]md'"):
+            run_deep_search(config, project_root=tmp_path, corpus_path=corpus, use_cache=False)
+        assert not (Path(config.output_dir) / "convex/per_paper/a_b.md").exists()
 
     def test_colliding_keywords_write_distinct_directories(self, tmp_path: Path):
         corpus = _make_corpus(tmp_path)

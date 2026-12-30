@@ -6,6 +6,14 @@ All notable changes to `template_search_project` are documented here. The format
 
 ## [Unreleased]
 
+### Fixed
+
+- Match literature review notes to each keyword's actual paper IDs and reject
+  ambiguous note filenames within a keyword. Keep colliding keyword directories
+  separate and verify each keyword's coverage and the merged paper IDs in the dashboard.
+- Show the configured review stages consistently and handle blank abstracts in both reading reports.
+- Point the standalone skill's shared references to the template repository.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

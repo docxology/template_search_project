@@ -56,6 +56,20 @@ def test_report_contains_topic_and_papers(tmp_path: Path):
     assert "Source | Papers" in text
 
 
+def test_blank_abstract_does_not_interrupt_reading_report(tmp_path: Path):
+    result = SearchResult(
+        query=SearchQuery(text="kw"),
+        papers=[
+            Paper(id="one", title="Blank", abstract=" \t\n\u2003"),
+            Paper(id="two", title="Present", abstract="\n  " + "x" * 241 + "\nsecond line"),
+        ],
+        per_source_counts={"local": 2},
+    )
+    path = write_reading_report(tmp_path / "report.md", search_result=result, citation_keys={})
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("  > ")] == ["  > (no abstract)", "  > " + "x" * 240]
+
+
 def test_report_includes_per_paper_when_provided(tmp_path: Path):
     result = _result_with_papers()
     keys = {p.id: p.id for p in result.papers}

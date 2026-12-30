@@ -173,6 +173,29 @@ def test_generate_review_report_writes_markdown_and_prints_summary(tmp_path: Pat
     assert "search-report-inputs-" not in captured.out
 
 
+def test_review_overview_defers_to_current_stage_configuration(tmp_path: Path):
+    project = _make_isolated_project(tmp_path)
+    public = project / "output/review"
+    for enabled in (True, False):
+        stages = [
+            {"name": "markdown_links", "enabled": enabled},
+            {"name": "output_freshness", "enabled": not enabled},
+            {"name": "test_suite_health"},
+        ]
+        (project / "review_config.yaml").write_text(json.dumps({"review": {"stages": stages}}), encoding="utf-8")
+        assert generate_review_report(project, public) == 0
+        text = (public / "REVIEW_REPORT.md").read_text(encoding="utf-8")
+        overview = text.split("## 5. ", 1)[1].split("## 6. ", 1)[0]
+        assert "markdown_links" not in overview and "bibtex_validation" not in overview
+        assert "disabled by default" not in text.lower()
+        assert "keep `markdown_links` disabled" not in text
+        assert f"{'ENABLED' if enabled else 'DISABLED'}  markdown_links" in text
+        assert f"{'DISABLED' if enabled else 'ENABLED'}  output_freshness" in text
+        assert ("`markdown_links` stage is enabled" in text) == enabled
+        assert "ENABLED  test_suite_health" in text
+        assert "Enable `test_suite_health`" not in text
+
+
 def test_generate_review_report_is_byte_stable_and_path_portable(tmp_path: Path, monkeypatch):
     """The offline report must not embed wall-clock or checkout-specific paths."""
     monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)

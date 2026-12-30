@@ -47,8 +47,8 @@ uv run python scripts/pipeline/stage_05_copy.py --project templates/template_sea
 Prefer the user's MCP connectors and direct API keys first. For uncovered web
 search endpoints, Monid (`infrastructure/search/monid/`) is infrastructure-only
 gap filler — see
-[`PRICING.md`](../../../../../../infrastructure/search/monid/PRICING.md) and
-[`infrastructure/search/monid/SKILL.md`](../../../../../../infrastructure/search/monid/SKILL.md).
+[`PRICING.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/PRICING.md) and
+[`infrastructure/search/monid/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/search/monid/SKILL.md).
 This exemplar's `src/` does not import Monid; keep the offline default intact.
 
 ## Cross-refs
@@ -56,4 +56,4 @@ This exemplar's `src/` does not import Monid; keep the offline default intact.
 - Project contract: [`AGENTS.md`](../../../AGENTS.md)
 - README: [`README.md`](../../../README.md)
 - TODO: [`TODO.md`](../../../TODO.md)
-- Exemplar roster: [`projects/AGENTS.md`](../../../../../AGENTS.md)
+- Exemplar roster: [`projects/AGENTS.md`](https://github.com/docxology/template/blob/main/projects/AGENTS.md)
