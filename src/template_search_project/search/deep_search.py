@@ -186,6 +186,12 @@ def unique_slug(text: str, used: set[str]) -> str:
     return candidate
 
 
+def keyword_slugs(keywords: Iterable[str]) -> list[tuple[str, str]]:
+    """Allocate directories in request order, including collisions with earlier suffixes."""
+    used: set[str] = set()
+    return [(keyword, unique_slug(keyword, used)) for keyword in keywords]
+
+
 def _unique_citation_keys(
     papers: list[Paper],
     aggregate_keys: dict[str, str],
@@ -215,6 +221,16 @@ def _unique_citation_keys(
 def safe_id(paper_id: str) -> str:
     """Process safe id."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", paper_id)
+
+
+def paper_note_owners(keyword: str, paper_ids: Iterable[str]) -> dict[str, str]:
+    """Map note filenames to exact paper IDs within a single keyword directory."""
+    owners: dict[str, str] = {}
+    for paper_id in paper_ids:
+        filename = safe_id(paper_id) + ".md"
+        if owners.setdefault(filename, paper_id) != paper_id:
+            raise ValueError(f"Ambiguous per-paper note {filename!r} for keyword {keyword!r}")
+    return owners
 
 
 def _build_backends(
@@ -406,7 +422,8 @@ def write_keyword_report(
         key = keyword_result.citation_keys.get(paper.id, paper.id)
         authors = ", ".join(paper.authors) if paper.authors else "Unknown"
         locator = f"https://doi.org/{paper.doi}" if paper.doi else (paper.url or "(no link)")
-        first_abs = (paper.abstract or "_(no abstract)_").strip().splitlines()[0][:240]
+        abstract = (paper.abstract or "").strip() or "_(no abstract)_"
+        first_abs = abstract.splitlines()[0][:240]
         lines.append(f"- **[{key}]** *{paper.title}* — {authors} ({paper.year or 'n.d.'})")
         lines.append(f"  {locator}")
         lines.append(f"  > {first_abs}")
@@ -548,9 +565,7 @@ def run_deep_search(
     # Phase 1 — run every keyword's search/enrichment. Slugs are
     # disambiguated here so colliding keywords never share a directory.
     prepared: list[_PreparedKeyword] = []
-    used_slugs: set[str] = set()
-    for keyword in config.keywords:
-        slug = unique_slug(keyword, used_slugs)
+    for keyword, slug in keyword_slugs(config.keywords):
         kw_query = SearchQuery(
             text=keyword,
             max_results=config.max_results_per_keyword,
@@ -567,6 +582,9 @@ def run_deep_search(
         if ft_fetcher is not None:
             for paper in result.papers:
                 enrichment_log.append(ft_fetcher.fetch(paper))
+        if write_outputs:
+            # Refuse ambiguous filenames before any keyword's notes are written.
+            paper_note_owners(keyword, (paper.id for paper in result.papers))
         prepared.append(_PreparedKeyword(keyword=keyword, slug=slug, result=result, enrichment_log=enrichment_log))
 
     # Phase 2 — deduplicate across keywords and compute the collision-free

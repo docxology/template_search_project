@@ -87,18 +87,30 @@ flowchart TB
 | `output/llm/synthesis.md` | `run_search_pipeline.py` (LLM stage) | reading report assembly |
 | `output/reading_report.md` | `run_search_pipeline.py` | humans |
 | `output/run_summary.json` | `run_search_pipeline.py` | downstream tooling, dashboards |
-| `output/deep_search/aggregate.json` | `run_deep_search.py` | `s_compose_literature_review.py`, `z_generate_manuscript_variables.py` |
+| `output/deep_search/aggregate.json` | `run_deep_search.py` | `s_compose_literature_review.py`, `z_generate_manuscript_variables.py`, optional dashboard `--aggregate` |
 | `output/deep_search/aggregate_report.md` | `run_deep_search.py` | humans |
 | `output/deep_search/run_summary.json` | `run_deep_search.py` | downstream tooling, dashboards |
-| `output/deep_search/<keyword_slug>/papers.json` | `run_deep_search.py` | `s_compose_literature_review.py` |
+| `output/deep_search/<keyword_slug>/papers.json` | `run_deep_search.py` | `s_compose_literature_review.py`, optional dashboard `--aggregate` |
 | `output/deep_search/<keyword_slug>/reading_report.md` | `run_deep_search.py` | humans |
-| `output/deep_search/<keyword_slug>/per_paper/<safe_id>.md` | `run_deep_search.py` (LLM stage) | `s_compose_literature_review.py` (extracts Contribution / Significance) |
+| `output/deep_search/<keyword_slug>/per_paper/<safe_id>.md` | `run_deep_search.py` (optional model summary) | `s_compose_literature_review.py` (extracts Contribution / Significance) |
 | `output/deep_search/composition_summary.json` | `s_compose_literature_review.py` | Hydration validates producer receipt/input hashes and generated supplement bytes |
 | `output/manuscript/S02_generated_literature_review.md` | `s_compose_literature_review.py` | combined PDF stage |
 | `output/review/stage_*.json` + `summary.json` | `scripts/review` | humans, CI dashboards |
 
 ## Conventions
 
+* **Keyword coverage.** Keep each `<keyword_slug>/papers.json` beside the selected
+  aggregate. Search, composition and the dashboard allocate slugs in request
+  order, adding `_2`, `_3` and later suffixes on collision. The dashboard checks
+  the smallest distinct paper ID count against `--min-per-keyword` and replays
+  the producer's merge to verify the aggregate IDs. Missing or mismatched keyword
+  files fail verification. Without `--aggregate`, the dashboard uses only the corpus.
+* **Note attribution.** `compose_literature_review` reads each keyword's admitted
+  `papers.json` for both its table and its note IDs. It uses the first available
+  note in keyword order for each exact aggregate ID. Notes left in directories
+  that no longer list that ID are ignored. Separate keywords may use the same
+  filename. Within one keyword, `run_deep_search` and `compose_literature_review`
+  reject different IDs that produce the same note filename.
 * **Stable filenames.** Every output file has a fixed name; downstream
   consumers never need globbing.
 * **JSON for state, Markdown for narrative.** State files are pretty-printed

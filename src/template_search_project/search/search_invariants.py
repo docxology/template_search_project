@@ -323,13 +323,32 @@ def keyword_invariants(
     *,
     min_per_keyword: int = 1,
 ) -> list[InvariantResult]:
-    """In a deep-search aggregate, every requested keyword must contribute
-    at least ``min_per_keyword`` papers, and the union size must equal the
-    deduplicated papers list length.
+    """Check the least populated keyword and the actual merged paper identities.
+
+    The dashboard loader derives ``keyword_counts`` and ``keyword_union_ids``
+    from each keyword's papers.json. A bare aggregate cannot prove coverage.
     """
     out: list[InvariantResult] = []
-    keywords = aggregate.get("keywords") or []
-    unique_papers = aggregate.get("unique_papers") or []
+    keywords = aggregate.get("keywords")
+    if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
+        keywords = []
+    unique_papers = aggregate.get("unique_papers")
+    if not isinstance(unique_papers, list):
+        unique_papers = []
+    counts = aggregate.get("keyword_counts")
+    if not isinstance(counts, dict):
+        counts = {}
+    missing = [k for k in keywords if type(counts.get(k)) is not int or counts[k] < 0]
+    minimum = min((counts[k] for k in keywords), default=0) if not missing else 0
+    union = aggregate.get("keyword_union_ids")
+    ids = [p.get("id") for p in unique_papers if isinstance(p, dict)]
+    matches = (
+        not missing
+        and isinstance(union, list)
+        and all(isinstance(pid, str) and pid.strip() for pid in ids + union)
+        and len(unique_papers) == len(ids) == len(set(ids)) == len(union)
+        and set(ids) == set(union)
+    )
     out.append(
         InvariantResult(
             name="keywords_nonempty",
@@ -354,13 +373,19 @@ def keyword_invariants(
         InvariantResult(
             name="unique_papers_min_per_keyword",
             kind="ge",
-            # average — when keyword tagging is absent we use total / |keywords|
-            actual=(float(len(unique_papers)) / max(len(keywords), 1)),
+            actual=float(minimum),
             expected=float(min_per_keyword),
             tol=0.0,
-            description=(
-                f"avg papers per keyword = {len(unique_papers) / max(len(keywords), 1):.1f} ≥ {min_per_keyword}"
-            ),
+            description=f"minimum papers per keyword = {minimum}, missing or invalid results: {missing[:5]}",
+        )
+    )
+    out.append(
+        InvariantResult(
+            name="unique_papers_match_keyword_union",
+            kind="equal",
+            actual=float(matches),
+            expected=1.0,
+            description="all keyword results must be present and merge to exactly the aggregate's unique paper IDs",
         )
     )
     return out

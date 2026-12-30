@@ -26,6 +26,7 @@ from infrastructure.reference.citation import parse_bibtex
 from template_search_project.publish.config import ProjectConfig, manuscript_dir
 from template_search_project.publish.bibliography import GENERATED_SUPPLEMENT_NAME, generated_path
 from template_search_project.publish.deep_custody import admit_deep_producer
+from template_search_project.search.deep_search import keyword_slugs, paper_note_owners
 
 logger = get_logger(__name__)
 
@@ -60,8 +61,40 @@ def _extract_significance(note_md: str) -> str | None:
     return None
 
 
-def _safe_id(paper_id: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]", "_", paper_id)
+def _keyword_inputs(
+    deep_dir: Path,
+    keywords: list[str],
+    aggregate_ids: set[str],
+    admitted: dict[Path, bytes],
+) -> tuple[list[dict], dict[str, str]]:
+    """Read each admitted result once and match notes only to that keyword's paper IDs."""
+    results: list[dict] = []
+    notes: dict[str, str] = {}
+    for keyword, slug in keyword_slugs(keywords):
+        directory = deep_dir / slug
+        raw = admitted.get(directory / "papers.json")
+        if raw is None:
+            raise ValueError(f"Missing {slug}/papers.json for keyword {keyword!r}")
+        record = json.loads(raw)
+        if not isinstance(record, dict) or record.get("keyword") != keyword:
+            raise ValueError(f"Keyword mismatch in {slug}/papers.json for {keyword!r}")
+        papers = record.get("papers")
+        if not isinstance(papers, list) or any(
+            not isinstance(paper, dict) or not isinstance(paper.get("id"), str) or not paper["id"].strip()
+            for paper in papers
+        ):
+            raise ValueError(f"Invalid paper records in {slug}/papers.json")
+        results.append(record)
+
+        # A receipt can also include notes left by a previous run in this directory.
+        owners = paper_note_owners(keyword, (paper["id"] for paper in papers))
+        for filename, paper_id in owners.items():
+            if paper_id not in aggregate_ids or paper_id in notes:
+                continue
+            note = admitted.get(directory / "per_paper" / filename)
+            if note is not None:
+                notes[paper_id] = note.decode("utf-8")
+    return results, notes
 
 
 def _format_locator(paper: dict) -> str:
@@ -84,11 +117,9 @@ def _format_locator(paper: dict) -> str:
 
 
 def _reported_retrieval_sources(
-    deep_dir: Path,
-    keywords: list[str],
+    keyword_results: list[dict],
     configured_sources: list[str],
     unique_papers: list[dict],
-    admitted: dict[Path, bytes] | None = None,
 ) -> list[str]:
     """Return deterministic source labels from the evidence being composed.
 
@@ -103,15 +134,7 @@ def _reported_retrieval_sources(
             return
         observed.setdefault(label.casefold(), label)
 
-    for keyword in keywords:
-        slug = re.sub(r"[^A-Za-z0-9]+", "_", keyword.strip().lower()).strip("_") or "keyword"
-        papers_path = deep_dir / slug / "papers.json"
-        if not papers_path.exists():
-            continue
-        keyword_text = (
-            admitted[papers_path].decode("utf-8") if admitted is not None else papers_path.read_text(encoding="utf-8")
-        )
-        keyword_payload = json.loads(keyword_text)
+    for keyword_payload in keyword_results:
         per_source_counts = keyword_payload.get("per_source_counts") or {}
         if isinstance(per_source_counts, dict):
             for source, count in per_source_counts.items():
@@ -153,21 +176,18 @@ def compose_literature_review(
 
     try:
         admitted = admit_deep_producer(project_root, config.deep_search, deep_dir)
+        payload = json.loads(admitted[aggregate_json])
+        keywords: list[str] = list(payload.get("keywords") or [])
+        unique_papers: list[dict] = list(payload.get("unique_papers") or [])
+        keyword_results, per_paper_notes = _keyword_inputs(
+            deep_dir, keywords, {paper["id"] for paper in unique_papers}, admitted
+        )
     except (OSError, ValueError) as exc:
         print(f"Deep-search producer is not current: {exc}", file=sys.stderr)
         return 1
 
-    payload = json.loads(admitted[aggregate_json].decode("utf-8"))
-    keywords: list[str] = list(payload.get("keywords") or [])
-    unique_papers: list[dict] = list(payload.get("unique_papers") or [])
     citation_keys: dict[str, str] = dict(payload.get("citation_keys") or {})
-    retrieval_sources = _reported_retrieval_sources(
-        deep_dir,
-        keywords,
-        config.deep_search.sources,
-        unique_papers,
-        admitted,
-    )
+    retrieval_sources = _reported_retrieval_sources(keyword_results, config.deep_search.sources, unique_papers)
     retrieval_source_clause = (
         f" from {', '.join(retrieval_sources)}"
         if retrieval_sources
@@ -187,18 +207,6 @@ def compose_literature_review(
             file=sys.stderr,
         )
         return 1
-
-    # Gather per-paper notes by paper id.
-    per_paper_notes: dict[str, str] = {}
-    for kw in keywords:
-        slug = re.sub(r"[^A-Za-z0-9]+", "_", kw.strip().lower()).strip("_") or "keyword"
-        note_dir = deep_dir / slug / "per_paper"
-        if not note_dir.exists():
-            continue
-        for paper in unique_papers:
-            note_path = note_dir / (_safe_id(paper["id"]) + ".md")
-            if note_path.exists() and paper["id"] not in per_paper_notes:
-                per_paper_notes[paper["id"]] = admitted[note_path].decode("utf-8")
 
     # Compose the literature-review section.
     out_path = Path(output) if output else (project_root / "output" / "manuscript" / GENERATED_SUPPLEMENT_NAME)
@@ -233,16 +241,9 @@ def compose_literature_review(
     lines.append("")
 
     # Per-keyword tables
-    for kw in keywords:
-        slug = re.sub(r"[^A-Za-z0-9]+", "_", kw.strip().lower()).strip("_") or "keyword"
-        kw_dir = deep_dir / slug
-        kw_papers_path = kw_dir / "papers.json"
-        if not kw_papers_path.exists():
-            continue
-        kw_data = json.loads(admitted[kw_papers_path].decode("utf-8"))
-        kw_papers = list(kw_data.get("papers") or [])
-
-        lines.append(f"## {kw}")
+    for kw_data in keyword_results:
+        kw_papers = kw_data["papers"]
+        lines.append(f"## {kw_data['keyword']}")
         lines.append("")
         per_source = (
             ", ".join(f"{src}={count}" for src, count in (kw_data.get("per_source_counts") or {}).items()) or "—"

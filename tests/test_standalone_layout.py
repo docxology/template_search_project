@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -14,6 +15,22 @@ from template_search_project.analysis.analysis import (
 from template_search_project.publish.config import manuscript_config_path, manuscript_dir
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_standalone_skill_links_stay_in_bounds() -> None:
+    skill = PROJECT_ROOT / ".agents/skills/template-search-project/SKILL.md"
+    targets = set(re.findall(r"\]\(([^)]+)\)", skill.read_text(encoding="utf-8")))
+    upstream = "https://github.com/docxology/template/blob/main/"
+    for name in (
+        "infrastructure/search/monid/PRICING.md",
+        "infrastructure/search/monid/SKILL.md",
+        "projects/AGENTS.md",
+    ):
+        assert upstream + name in targets
+    for target in targets:
+        if not target.startswith("https://"):
+            path = (skill.parent / target).resolve()
+            assert path.is_relative_to(PROJECT_ROOT) and path.is_file(), target
 
 
 def _docs_project(tmp_path: Path) -> Path:

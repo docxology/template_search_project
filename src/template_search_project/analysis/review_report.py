@@ -381,15 +381,7 @@ bespoke checks implemented in template_search_project.analysis.
   • scripts/zz_generate_review_report.py  informational source/domain reporter
   • src/template_search_project/analysis/           custom-stage functions
 
-**Default enabled stages (when run via scripts/review):**
-  1. bibtex_validation         infrastructure.reference.citation.cli validate
-  2. bibliography_completeness custom — all [@key]s exist in references.bib
-  3. infrastructure_usage      custom — audit src/ import paths
-  4. determinism_check          custom — cache/seed + temperature=0
-
-**Disabled by default** (require pipeline completion / dev deps):
-  prerender_validation, markdown_links, variables_resolved,
-  output_integrity, test_suite_health
+Section 6 lists the stages configured in `review_config.yaml` and whether each is enabled.
 
 **Run:**  uv run python scripts/review   (or add --list, --stage …)
 **Operational outputs:** configured output/.pipeline/review/stage_*.json + summary.json (local only)
@@ -454,7 +446,7 @@ bespoke checks implemented in template_search_project.analysis.
     links_gap = (
         "`markdown_links` stage is enabled — see `scripts/review` local stage receipt for the current count."
         if links_enabled
-        else "`markdown_links` stage is disabled by default (avoids false positives on infra/external docs)."
+        else "`markdown_links` stage is not enabled in this configuration."
     )
     links_action = (
         "Review stage_markdown_links.json and fix or allowlist flagged links."
@@ -466,7 +458,7 @@ bespoke checks implemented in template_search_project.analysis.
     prerender_gap = (
         "`prerender_validation` stage is enabled — see `scripts/review` local stage receipt for the current findings."
         if prerender_enabled
-        else "`prerender_validation` stage is disabled by default."
+        else "`prerender_validation` stage is not enabled in this configuration."
     )
     prerender_action = (
         "Add stub @misc entries for figure/section labels flagged as undefined citations."
@@ -477,14 +469,15 @@ bespoke checks implemented in template_search_project.analysis.
     test_suite_enabled = _stage_enabled("test_suite_health")
     pytest_available = importlib.util.find_spec("pytest") is not None
     test_gap = (
-        f"`test_suite_health` stage is {'enabled' if test_suite_enabled else 'disabled by default'}; "
+        f"`test_suite_health` stage is {'enabled' if test_suite_enabled else 'not enabled'} in this configuration. "
         f"pytest is {'available' if pytest_available else 'unavailable'} in this environment."
     )
-    test_action = (
-        "Enable `test_suite_health` to enforce the coverage gate as part of the review run."
-        if pytest_available
-        else "Install dev deps (`uv pip install -e .[dev]`) OR keep `test_suite_health` disabled."
-    )
+    if not pytest_available:
+        test_action = "Install the development dependencies before running the test stage."
+    elif test_suite_enabled:
+        test_action = "Check the local test stage receipt for the coverage result."
+    else:
+        test_action = "Enable `test_suite_health` to enforce the coverage gate as part of the review run."
 
     rows = [
         ("1", "Bibliography", bib_gap, bib_action),
@@ -516,10 +509,10 @@ bespoke checks implemented in template_search_project.analysis.
         "**B.  Manuscript Sweep**",
         "  3.  Run:  uv run python scripts/z_generate_manuscript_variables.py",
         "      Substitutes all `{{...}}` placeholders (query, date, tokens, etc.).",
-        "  4.  Rerun review with `variables_resolved` enabled to confirm full pass.",
+        "  4.  Check the hydrated manuscript for unresolved variables.",
         "",
         "**C.  Output Validation**",
-        "  5.  Re-enable `output_integrity` once final PDF artefacts exist.",
+        "  5.  Check output integrity once the final PDF artefacts exist.",
         "  6.  Run pre-render; check LaTeX warnings / missing refs.",
         "",
         "**D.  Analysis + Code Publication**",
@@ -528,7 +521,7 @@ bespoke checks implemented in template_search_project.analysis.
         ("  9.  Keep thin orchestration — src modules call infra methods; document in AGENTS.md."),
         "",
         "**E.  Configuration Hygiene**",
-        (" 10.  Exclude `.venv/` from link-validation in CI via allowlist, or keep `markdown_links` disabled."),
+        " 10.  Review the link-validation scope when changing the stage configuration.",
         "",
     ]
     lines.extend(nxt)
@@ -545,8 +538,7 @@ bespoke checks implemented in template_search_project.analysis.
     next_step = (
         "run the top-level pipeline's PDF-rendering stage to refresh the combined PDF"
         if pdf_present
-        else "run z_generate_manuscript_variables.py to substitute {{...}}, then enable "
-        "variables_resolved/output_integrity and proceed to PDF rendering"
+        else "run z_generate_manuscript_variables.py to substitute {{...}}, then render and validate the PDF"
     )
     lines.append(
         f"""
