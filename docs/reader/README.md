@@ -75,8 +75,12 @@ the renderer there.
 )
 ```
 
-Stage 04 binds its checks to the SDK and the selected project. The last
-script records the standalone source and output hashes in
-[the Search receipt](../../output/reports/rendered_provenance.json).
+The SDK validates the selected project.
+`record_rendered_provenance.py` records the standalone source and output
+hashes in [the Search receipt](../../output/reports/rendered_provenance.json).
 Review the diff before copying the current reports and combined Markdown
 back. Keep the archived HTML, PDF and slide files unchanged.
+
+The checked-in reports use `SOURCE_DATE_EPOCH=1798739756`. The example
+uses the Search commit time, so another commit can change report
+timestamps and the hashes recorded for those reports.
