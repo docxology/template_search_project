@@ -1,9 +1,9 @@
 {
   "algorithm": "web-renderer-source-context-v2",
-  "binding_sha256": "95ffe90375ad3a152db2330d35156cef352ef177189dbf8dac630bbc476616f6",
+  "binding_sha256": "246e8d89fbd62d024c80521532139139a36d69e0b9be54661e5dadc1978c2d84",
   "combined_path": "output/web/_combined_manuscript.md",
-  "combined_sha256": "8df7664990402daa3f3cb3aa26e63d68596eb5efe715da68f760080d1b24a1c1",
-  "combined_size_bytes": 33881,
+  "combined_sha256": "c9134d512143b8fcf6dc5826179078db43952bd3c39624dde0af4217716cfd43",
+  "combined_size_bytes": 33945,
   "input_root_kind": "hydrated",
   "ordered_inputs": [
     {
@@ -39,8 +39,8 @@
     {
       "ordinal": 6,
       "path": "output/manuscript/05_pipeline_internals.md",
-      "sha256": "eb3ee466250045dbea4285e891e95cfa7c47e2317585d6d13548b39bf45fa413",
-      "size_bytes": 5535
+      "sha256": "69c9b99f28bb97537ddf6524e3eb48fb66c4f21e9a861afea4b1325408ddb7db",
+      "size_bytes": 5544
     },
     {
       "ordinal": 7,
@@ -51,8 +51,8 @@
     {
       "ordinal": 8,
       "path": "output/manuscript/07_deep_search.md",
-      "sha256": "ede4410ec62e3360ab4ef8e7bf453a74042ca5c92cec5e26ffc780ae7b8d99c3",
-      "size_bytes": 7695
+      "sha256": "d7e1f3c65d2f899885535323289807abf8a372d1020273ddb1cab8bb8fead1a9",
+      "size_bytes": 7750
     },
     {
       "ordinal": 9,
@@ -67,7 +67,7 @@
       "size_bytes": 1033
     }
   ],
-  "ordered_inputs_sha256": "f756c2e698a1fcc91d58f0b5759847775b801794c39536c7ebb042bd9e02bcff",
-  "project": "templates/template_search_project",
+  "ordered_inputs_sha256": "378d9e6b6e6baf6922955e237459cc639d70cfc58c3c13abb809ca3583fadd37",
+  "project": "working/template_search_project",
   "schema_version": "template-manuscript-composition-v1"
 }
