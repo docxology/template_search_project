@@ -2,9 +2,18 @@
 
 All notable changes to `template_search_project` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Calendar Versioning](https://calver.org/) for development editions.
 
 ## [Unreleased]
+
+## [2026.12.31] (planned)
+
+### Changed
+
+- Use CalVer for development builds and the intended manuscript version.
+- Restore the citation and CodeMeta records from the published v0.1 tag.
+  The archived software, its DOI, the platform dependency and the bundled
+  search corpus remain unchanged.
 
 ### Fixed
 

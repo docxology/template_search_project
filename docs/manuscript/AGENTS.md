@@ -12,7 +12,7 @@ Markdown source, LaTeX preamble, and bibliography for the literature-search manu
 | [`preamble.md`](preamble.md) | Shared LaTeX for PDF |
 | [`00_abstract.md`](00_abstract.md) … section files | Body |
 | [`99_references.md`](99_references.md) | Pointer to BibTeX |
-| [`S01_literature_review.md`](S01_literature_review.md) | Curated example using [archived records](../deep_search_snapshot.md). New compositions write S02. |
+| [`S01_literature_review.md`](S01_literature_review.md) | Curated example using [archived records](../../docs/deep_search_snapshot.md). New compositions write S02. |
 | [`references.bib`](references.bib) | Single-query pipeline / review |
 | [`references_deep.bib`](references_deep.bib) | Deep-search unified bibliography |
 
@@ -24,7 +24,7 @@ Markdown source, LaTeX preamble, and bibliography for the literature-search manu
 ## See also
 
 - [`SYNTAX.md`](SYNTAX.md) — Pandoc citation/cross-reference syntax for this manuscript.
-- [`../../../../docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — Repository-wide canonical manuscript semantics.
+- [Template manuscript conventions](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — Repository-wide canonical manuscript semantics.
 - [`../../src/template_search_project/publish/manuscript_variables.py`](../../src/template_search_project/publish/manuscript_variables.py)
 - [`../../scripts/z_generate_manuscript_variables.py`](../../scripts/z_generate_manuscript_variables.py)
 - [`README.md`](README.md)

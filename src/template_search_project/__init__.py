@@ -18,7 +18,7 @@ orchestration.
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "2026.12.31"
 
 from .publish.config import ProjectConfig, load_project_config
 from .pipeline.llm_runtime import build_llm_callable

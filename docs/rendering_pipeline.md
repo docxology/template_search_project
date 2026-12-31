@@ -133,6 +133,75 @@ infrastructure usage, and inspection of determinism inputs. The determinism revi
 inspects cache/config/seed fields; it does not execute a second model run or prove
 byte-identical model output.
 
+## Refresh the current HTML reader
+
+The [current reader](reader/README.md) follows the authored chapters and
+the retained [supplement](manuscript/S01_literature_review.md). Its references
+come from both curated bibliographies and any extra citations projected
+during hydration. The [archived keyword tables](deep_search_snapshot.md)
+remain available separately.
+
+Use a disposable Git checkout of [Template at the SDK revision pinned
+here](https://github.com/docxology/template/tree/dcd575061f72389f4b8adebd3aa440ef375dc951).
+Put a separate, clean Git checkout of the Search commit to render in
+`projects/working/template_search_project` under that root. Validation
+uses the Git indexes of both checkouts to identify source files. Keep
+your original Search checkout outside this build directory.
+
+Prepare both Python environments and the rendering tools before going
+offline. The [quickstart](quickstart.md) describes the local fixture. The
+renderer uses Pandoc, pandoc-crossref, XeLaTeX and Mermaid CLI 12.2.0. Put Node and `mmdc` on `PATH` and set
+`PUPPETEER_EXECUTABLE_PATH` to a local Chrome headless shell. Set
+`TEMPLATE_ROOT` to the disposable Template root and `SEARCH_PYTHON` and
+`TEMPLATE_PYTHON` to the absolute interpreter paths for the two environments.
+
+Run this block from your original Search checkout. It builds in the disposable
+copy and stops on a failed check. Leave the published `output/web/index.html`
+and `output/pdf/` in the original checkout intact.
+
+```sh
+(
+  set -eu
+  build="$TEMPLATE_ROOT/projects/working/template_search_project"
+  test "$(git -C "$TEMPLATE_ROOT" rev-parse HEAD)" = dcd575061f72389f4b8adebd3aa440ef375dc951
+  test "$(git -C "$build" rev-parse HEAD)" = "$(git rev-parse HEAD)"
+  export SOURCE_DATE_EPOCH="$(git -C "$build" log -1 --format=%ct)"
+  export ENABLE_PDF=true ENABLE_HTML=true ENABLE_SLIDES=false
+  export UV_OFFLINE=1 PUPPETEER_SKIP_DOWNLOAD=true
+  export CHROME_EXECUTABLE_PATH="${PUPPETEER_EXECUTABLE_PATH:?Set the Chrome path}"
+  test -x "$CHROME_EXECUTABLE_PATH"
+  mmdc --version
+  (
+    cd "$build"
+    "$SEARCH_PYTHON" scripts/run_search_pipeline.py --no-llm
+    "$SEARCH_PYTHON" scripts/y_generate_search_figures.py
+    "$SEARCH_PYTHON" scripts/z_generate_manuscript_variables.py
+  )
+  (
+    cd "$TEMPLATE_ROOT"
+    "$TEMPLATE_PYTHON" scripts/pipeline/stage_03_render.py --project working/template_search_project
+    "$TEMPLATE_PYTHON" scripts/pipeline/stage_04_validate.py --project working/template_search_project
+  )
+  mkdir -p docs/reader/figures/mermaid_inline/web
+  cp "$build/output/figures/mermaid_inline/web/"*.png docs/reader/figures/mermaid_inline/web/
+  cp "$build/output/web/index.html" "$build/output/web/favicon.ico" docs/reader/web/
+  cp "$build/output/web/assets/source-web-fonts.js" docs/reader/web/assets/
+  for plot in papers_per_source year_histogram score_distribution
+  do
+    cp "$build/output/figures/$plot.png" docs/reader/figures/
+  done
+  "$SEARCH_PYTHON" -m pytest -q -o addopts= tests/test_current_reader.py
+)
+```
+
+The reader tests check citation targets, bibliography text and local assets.
+They reject Mermaid source blocks and missing or blank diagram images. Confirm
+that both render passes report the same number of diagrams, with no fallbacks.
+Inspect the refreshed HTML and the combined PDF in the disposable copy's
+`output/pdf/` before publishing. If you edited the manuscript, also run
+the [output freshness check](verification.md) on the matching hydrated sources.
+
+
 ## Troubleshooting
 
 - Missing variables or figures: run the configured core analysis first and

@@ -4,7 +4,7 @@ The deep-search workflow extends the standard literature pipeline along three ax
 
 ## Configuration
 
-The `deep_search:` block in `manuscript/config.yaml` controls the run. The most-used knobs:
+The `deep_search:` block in `docs/manuscript/config.yaml` controls the run. The most-used knobs:
 
 * `keywords` — list of free-text queries (each becomes one `SearchQuery`).
 * `max_results_per_keyword` — per-keyword cap (100 by default; honoured by the aggregator after dedup).
@@ -15,7 +15,7 @@ The `deep_search:` block in `manuscript/config.yaml` controls the run. The most-
 
 ## Pipeline shape
 
-The project reads the keyword list and search limits from `manuscript/config.yaml`. Each keyword produces a query. After optional enrichment, the project combines the results, removes duplicates and assigns citation keys. The unified bibliography is written to `output/bibliography/references_deep.bib` when enabled.
+The project reads the keyword list and search limits from `docs/manuscript/config.yaml`. Each keyword produces a query. After optional enrichment, the project combines the results, removes duplicates and assigns citation keys. The unified bibliography is written to `output/bibliography/references_deep.bib` when enabled.
 
 ```mermaid
 flowchart TB
@@ -67,7 +67,7 @@ A successful deep-search run writes the following artefacts (paths shown relativ
 
 ```mermaid
 flowchart TB
-    P["<repo-root>/"]
+    P["Repository root/"]
     P --> OUT["output/deep_search/"]
     P --> BIB[output/bibliography/references_deep.bib]
 
@@ -103,12 +103,12 @@ Commit any subset of these caches to version control to freeze a run.
 
 ## Paperclip backend
 
-The [Paperclip backend](https://paperclip.gxl.ai) is opt-in. Enable it
-by:
+The [Paperclip backend](https://paperclip.gxl.ai) is optional.
 
-1. Creating `.env` (gitignored) at the repository root with
-   your `PAPERCLIP_API_KEY=gxl_…` (template at `.env.example`).
-2. Including `paperclip` in `project_config.deep_search.sources`.
+1. Open the root directory of this repository.
+2. Copy `.env.example` to `.env` if you do not already have that file.
+   Set `PAPERCLIP_API_KEY` in `.env` and keep the file out of Git.
+3. Add `paperclip` to `project_config.deep_search.sources`.
 
 The orchestrator scripts auto-load `.env` via the lightweight
 `src/template_search_project/pipeline/dotenv.py` module before constructing the backend list. The

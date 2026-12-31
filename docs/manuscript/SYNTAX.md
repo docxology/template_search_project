@@ -1,6 +1,6 @@
 # Manuscript Syntax Reference (search_project)
 
-Project-specific overlay on the canonical [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — read that file first; this file documents **search_project**-specific conventions.
+Project-specific overlay on the canonical [Template manuscript conventions](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — read that file first; this file documents **search_project**-specific conventions.
 
 The standard [bibliography](references.bib) and [deep-search bibliography](references_deep.bib) are curated inputs. The search scripts write separate databases to `output/bibliography/`. The hydrator checks for conflicting records and places extra keys in `output/manuscript/generated_search.bib`. Renderers use all prepared bibliography files together.
 
@@ -83,8 +83,8 @@ When a token has no value (e.g. before any deep-search run), the resolver substi
 
 ## See also
 
-- [`docs/guides/manuscript-semantics.md`](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — Repository-wide canonical semantics
+- [Template manuscript conventions](https://github.com/docxology/template/blob/main/docs/guides/manuscript-semantics.md) — Repository-wide canonical semantics
 - [`AGENTS.md`](AGENTS.md) — Substitution-marker registry
-- [`../output_conventions.md`](../output_conventions.md) — What lands in `output/`
-- [`infrastructure/search/literature/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/search/literature/SKILL.md) — Search backend API
-- [`infrastructure/reference/citation/SKILL.md`](https://github.com/docxology/template/blob/main/infrastructure/reference/citation/SKILL.md) — BibTeX read/write API
+- [Output conventions](../../docs/output_conventions.md) — What lands in `output/`
+- [Literature search guide](https://github.com/docxology/template/blob/main/infrastructure/search/literature/SKILL.md) — Search backend API
+- [Citation guide](https://github.com/docxology/template/blob/main/infrastructure/reference/citation/SKILL.md) — BibTeX read/write API

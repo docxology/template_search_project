@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "template_search_project"
 # Intended independent release; historical sidecars retain their published version.
-version = "0.2.0"
+version = "2026.12.31"
 description = "Configurable literature-search → BibTeX → LLM-synthesis pipeline built on infrastructure/search and infrastructure/reference."
 authors = [{name = "Daniel Ari Friedman", email = "daniel@activeinference.institute"}]
 license = {text = "MIT"}
@@ -38,6 +38,10 @@ dependencies = [
     # by `execute_pipeline.py --core-only`) need it declared explicitly.
     "defusedxml>=0.7,<1.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/docxology/template_search_project"
+Issues = "https://github.com/docxology/template_search_project/issues"
 
 [project.optional-dependencies]
 # Test surface — `pytest-httpserver` is used to drive the HTTP backends

@@ -26,7 +26,7 @@ classDiagram
 
 ## On-disk layout
 
-The project keeps committed input data in `data/`, regeneratable outputs in `output/`, and the manuscript source in `manuscript/`. The Mermaid flowchart in this subsection illustrates every artefact the standard pipeline writes:
+The project keeps committed input data in `data/`, regeneratable outputs in `output/`, and the manuscript source in `docs/manuscript/`. The Mermaid flowchart in this subsection illustrates every artefact the standard pipeline writes:
 
 * `data/corpus.json` — the bundled offline corpus, CI-safe default for `LocalBackend`.
 * `output/search/results.json` — raw `SearchResult` JSON from the latest run.
@@ -45,7 +45,7 @@ The project keeps committed input data in `data/`, regeneratable outputs in `out
 
 ```mermaid
 flowchart TB
-    P["<repo-root>/"]
+    P["Repository root/"]
     P --> DAT["data/<br/>committed"]
     P --> OUT["output/<br/>generated files"]
     P --> MAN["docs/manuscript/"]

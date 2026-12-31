@@ -68,6 +68,9 @@ flowchart TB
 
 ## Key contracts
 
+* Keep API keys and other secrets out of source files, logs and generated reports.
+  Use the bundled corpus for offline checks.
+
 * `src/template_search_project/publish/config.py::ProjectConfig` — every knob is here. Adding a new flag
   means: add a field to the dataclass, add YAML parsing in
   `from_dict`, add a default in `docs/manuscript/config.yaml`. Tests live in
