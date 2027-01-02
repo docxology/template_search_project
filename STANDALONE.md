@@ -68,10 +68,12 @@ rsync -a \
 
 ## Validation Commands
 
-From the repository root (works for the public exemplar or a renamed fork):
+From the repository root (works for the public exemplar or a renamed fork),
+prepare the locked development dependencies before running coverage checks:
 
 ```bash
-uv run pytest tests/ --cov=src --cov-fail-under=90
+uv sync --locked --extra dev
+uv run --no-sync pytest tests/ --cov=src --cov-branch --cov-fail-under=90
 uv run python scripts/run_search_pipeline.py
 uv run python scripts/y_generate_search_figures.py
 uv run python scripts/z_generate_manuscript_variables.py
@@ -87,9 +89,9 @@ From a clean checkout of this repository (no sibling monorepo required):
 
 ```bash
 uv lock --check --offline
-uv sync --extra dev
-uv run python scripts/run_search_pipeline.py --no-llm
-uv run pytest tests --cov=src --cov-branch --cov-fail-under=90
+uv sync --locked --extra dev
+uv run --no-sync python scripts/run_search_pipeline.py --no-llm
+uv run --no-sync pytest tests --cov=src --cov-branch --cov-fail-under=90
 uv run python scripts/review --project-root "$PWD"
 ```
 

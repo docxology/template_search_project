@@ -6,6 +6,13 @@ rendering tools before these commands, executed from the repository root.
 
 ## Verify current project behavior
 
+Before running the offline checks, prepare the locked development environment
+while network access is available:
+
+```bash
+uv sync --locked --extra dev
+```
+
 ```bash
 uv run --no-sync --offline pytest tests/ \
   --cov=src --cov-branch \
